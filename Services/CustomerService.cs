@@ -28,7 +28,7 @@ public class CustomerService
         int pageSize = 20)
     {
         var query = _context.Customers
-            .Where(c => c.TenantId == _tenantContext.TenantId)
+            .Where(c => c.TenantId == _tenantContext.TenantId && c.MergedIntoCustomerId == null)
             .AsQueryable();
 
         // Filter by employee if specified
@@ -406,7 +406,7 @@ public class CustomerService
         var tenantId = _tenantContext.TenantId;
 
         var query = _context.Customers
-            .Where(c => tenantId == null || c.TenantId == tenantId)
+            .Where(c => (tenantId == null || c.TenantId == tenantId) && c.MergedIntoCustomerId == null)
             .AsQueryable();
 
         // Scope to employee only when caller is an employee (not TenantAdmin)
