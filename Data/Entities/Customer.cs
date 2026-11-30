@@ -31,6 +31,11 @@ public class Customer
     /// <summary>Short public code for this customer's referral link (/booking/{slug}/book?ref=CODE). Safe to share via WhatsApp — grants no access to anything.</summary>
     public string? ReferralCode { get; set; }
 
+    /// <summary>Set when the studio merged this (duplicate) record into another one — see
+    /// CustomerMergeRules. The row stays (anonymized) for history; lists and search hide it.</summary>
+    public Guid? MergedIntoCustomerId { get; set; }
+    public DateTime? MergedAt { get; set; }
+
     // Navigation
     public Tenant Tenant { get; set; } = null!;
     public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
