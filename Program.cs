@@ -197,6 +197,7 @@ builder.Services.AddSingleton<MollieReconciliationJob>();
 
 builder.Services.AddScoped<JwtService>();
 builder.Services.AddScoped<EmailService>();
+builder.Services.AddSingleton<ApiErrorMonitor>();
 builder.Services.AddScoped<BlockedTimeSlotService>();
 builder.Services.AddScoped<AvailabilityService>();
 builder.Services.AddScoped<BookingService>();
@@ -405,9 +406,26 @@ app.UseExceptionHandler(errorApp =>
 {
     errorApp.Run(async context =>
     {
+        // Report (log + throttled SuperAdmin mail + SuperAdmin "Systemfehler" list) — see ApiErrorMonitor.
+        var traceId = System.Diagnostics.Activity.Current?.Id ?? context.TraceIdentifier;
+        var feature = context.Features.Get<Microsoft.AspNetCore.Diagnostics.IExceptionHandlerPathFeature>();
+        if (feature?.Error is { } error)
+        {
+            try
+            {
+                context.RequestServices.GetRequiredService<ApiErrorMonitor>().Report(
+                    context.Request.Method, feature.Path, error, traceId, JwtService.GetTenantId(context.User));
+            }
+            catch { /* reporting must never break the error response */ }
+        }
+
         context.Response.StatusCode = 500;
         context.Response.ContentType = "application/json";
-        await context.Response.WriteAsync("""{"message":"Ein interner Fehler ist aufgetreten. Bitte versuchen Sie es erneut."}""");
+        await context.Response.WriteAsync(System.Text.Json.JsonSerializer.Serialize(new
+        {
+            message = "Ein interner Fehler ist aufgetreten. Bitte versuchen Sie es erneut.",
+            traceId,
+        }));
     });
 });
 

@@ -144,6 +144,20 @@ public class MollieService
 
         var limits = PlanLimits.Get(planEnum);
 
+        // A SuperAdmin-set individual price for Starter/Professional (e.g. 0 € for friends &
+        // family) only applies to that exact plan. If the tenant now books a different standard
+        // plan themselves — or the individual price is free, which Mollie can't charge — they
+        // pay the regular list price. Saved together with the ContractAcceptance below.
+        if (planEnum != SubscriptionPlan.Agency)
+        {
+            var individualPrice = intervalEnum == SubscriptionInterval.Yearly ? sub.NegotiatedAnnualPrice : sub.NegotiatedMonthlyPrice;
+            if (planEnum != sub.Plan || individualPrice is <= 0)
+            {
+                sub.NegotiatedMonthlyPrice = null;
+                sub.NegotiatedAnnualPrice = null;
+            }
+        }
+
         try
         {
             // Immutable evidence of exactly what was accepted and under what commercial terms —
@@ -610,6 +624,14 @@ public class MollieService
             }
         }
 
+        // An individual price (Agency offer or a SuperAdmin discount) belongs to the plan it was
+        // set for — a self-service switch to another standard plan pays that plan's list price.
+        if (newPlan != sub.Plan)
+        {
+            sub.NegotiatedMonthlyPrice = null;
+            sub.NegotiatedAnnualPrice = null;
+        }
+
         if (!await TryUpdateMollieSubscriptionAsync(sub, newLimits, newInterval))
             return new ChangePlanResult(false, "Preisänderung bei Mollie fehlgeschlagen. Bitte versuchen Sie es später erneut oder kontaktieren Sie den Support.", null, null);
 
@@ -750,7 +772,17 @@ public class MollieService
         if (sub == null || string.IsNullOrEmpty(sub.MollieSubscriptionId))
             return false;
 
-        return await TryUpdateMollieSubscriptionAsync(sub, PlanLimits.Get(sub.Plan), sub.Interval);
+        // A SuperAdmin may set a free (0 €) price, e.g. for friends & family. Mollie can't
+        // bill 0 €, so never PATCH/recreate with that amount — the existing Mollie subscription
+        // has to be cancelled manually instead, otherwise it keeps charging the old amount.
+        var limits = PlanLimits.Get(sub.Plan);
+        if (sub.Interval.PriceFor(sub, limits) <= 0)
+        {
+            _logger.LogWarning("Subscription {SubscriptionId} was set to 0 € but still has Mollie subscription {MollieSubscriptionId} — cancel it manually.", sub.Id, sub.MollieSubscriptionId);
+            return false;
+        }
+
+        return await TryUpdateMollieSubscriptionAsync(sub, limits, sub.Interval);
     }
 
     private async Task<bool> TryUpdateMollieSubscriptionAsync(Subscription sub, PlanLimits.Limits limits, SubscriptionInterval interval)

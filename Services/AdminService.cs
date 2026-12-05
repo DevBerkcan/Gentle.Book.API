@@ -204,7 +204,7 @@ public class AdminService
             .GroupBy(booking => booking.Currency.ToUpperInvariant())
             .ToDictionary(group => group.Key, group => group.Sum(booking => booking.Price));
 
-        var customersQuery = _context.Customers.AsQueryable();
+        var customersQuery = _context.Customers.Where(c => c.MergedIntoCustomerId == null);
         if (employeeId.HasValue)
             customersQuery = customersQuery.Where(c => c.EmployeeId == employeeId.Value);
 

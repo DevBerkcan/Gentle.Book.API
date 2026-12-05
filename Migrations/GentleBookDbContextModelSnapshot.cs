@@ -963,6 +963,12 @@ namespace GentleBook.Api.Migrations
                     b.Property<int>("LoyaltyPoints")
                         .HasColumnType("int");
 
+                    b.Property<DateTime?>("MergedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("MergedIntoCustomerId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("NoShowCount")
                         .HasColumnType("int");
 

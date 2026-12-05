@@ -1,0 +1,46 @@
+name: Uptime-Check
+
+# Every 15 minutes: API /health and the booking frontend must answer. A failed scheduled run makes
+# GitHub e-mail the repo owner — that is the alert. Three tries with pauses, so a single slow
+# MonsterASP cold start does not page anyone.
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: API /health
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 https://gentlebook.runasp.net/health || true)
+            echo "Versuch $i: $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 45
+          done
+          echo "::error::API /health antwortet nicht mit 200"
+          exit 1
+
+      - name: Frontend
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 https://www.gentlebook.de/ || true)
+            echo "Versuch $i: $code"
+            [ "$code" = "200" ] && exit 0
+            sleep 45
+          done
+          echo "::error::www.gentlebook.de antwortet nicht mit 200"
+          exit 1
+
+      - name: Wartungsseite hängt nicht
+        run: |
+          # app_offline.htm left behind by a failed deploy answers 503 on every API route.
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 https://gentlebook.runasp.net/api/superadmin/stats || true)
+          echo "Geschützter Endpunkt: $code"
+          [ "$code" = "401" ] || { echo "::error::API liefert $code statt 401 – evtl. hängt app_offline.htm"; exit 1; }

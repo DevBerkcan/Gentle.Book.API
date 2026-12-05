@@ -4079,4 +4079,47 @@ GentleBook · support@gentlegroup.de";
             _logger.LogError(ex, "Failed to send job failure alert for {JobName}", jobName);
         }
     }
+
+    /// <summary>Unhandled API error (see ApiErrorMonitor) — same recipient as the job-failure alert.
+    /// Throttled by the caller; never includes request bodies or query strings.</summary>
+    public async Task SendApiErrorAlertAsync(string signature, string exceptionMessage, string traceId, Guid? tenantId)
+    {
+        try
+        {
+            var superadminEmail = "berkcan@gentle-webdesign.com";
+            var message = new MimeMessage();
+            message.From.Add(new MailboxAddress(_emailOptions.SenderName, _emailOptions.SenderEmail));
+            message.To.Add(MailboxAddress.Parse(superadminEmail));
+            message.Subject = $"⚠️ API-Fehler: {signature}";
+
+            static string enc(string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+            var html = $"""
+                <!DOCTYPE html>
+                <html lang="de"><head><meta charset="utf-8"></head>
+                <body style="margin:0;padding:24px;background:#f3f4f6;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif">
+                  <div style="max-width:560px;margin:0 auto;background:#fff;border:1px solid #e5e7eb;border-radius:16px;padding:28px 32px">
+                    <p style="font-size:18px;font-weight:800;color:#14162B;margin:0 0 16px">⚠️ Unbehandelter API-Fehler</p>
+                    <p style="font-size:13px;color:#6b7280;margin:0 0 4px">Endpunkt</p>
+                    <p style="font-size:14px;color:#1e1e1e;font-weight:600;margin:0 0 14px;word-break:break-all">{enc(signature)}</p>
+                    <p style="font-size:13px;color:#6b7280;margin:0 0 4px">Fehler</p>
+                    <p style="font-size:14px;color:#dc2626;margin:0 0 14px;word-break:break-all">{enc(exceptionMessage)}</p>
+                    <p style="font-size:12px;color:#6b7280;margin:0">Trace-ID: {enc(traceId)} · Studio: {(tenantId?.ToString() ?? "—")} · {DateTime.UtcNow:dd.MM.yyyy HH:mm} UTC</p>
+                    <p style="font-size:12px;color:#9ca3af;margin:16px 0 0">Weitere Fehler mit derselben Signatur werden 30 Minuten lang nicht erneut gemeldet. Übersicht: SuperAdmin → Systemfehler.</p>
+                  </div>
+                </body></html>
+                """;
+            var text = $"Unbehandelter API-Fehler\n{signature}\n{exceptionMessage}\nTrace-ID: {traceId}\nStudio: {tenantId?.ToString() ?? "—"}";
+            message.Body = new BodyBuilder { HtmlBody = html, TextBody = text }.ToMessageBody();
+
+            using var smtp = new SmtpClient();
+            await smtp.ConnectAsync(_emailOptions.SmtpServer, _emailOptions.SmtpPort, SecureSocketOptions.Auto);
+            await smtp.AuthenticateAsync(_emailOptions.SmtpUsername, _emailOptions.SmtpPassword);
+            await smtp.SendAsync(message);
+            await smtp.DisconnectAsync(true);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Failed to send API error alert for {Signature}", signature);
+        }
+    }
 }
