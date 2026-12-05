@@ -810,6 +810,11 @@ public class SuperAdminController : ControllerBase
         // requires. This is a deliberate manual override: no Mollie subscription is created here,
         // so a tenant activated this way needs its billing set up separately if it's a real
         // paying customer.
+        // 0 is allowed on purpose (free Agency access for friends & family) — only negative
+        // amounts are rejected.
+        if (dto.NegotiatedMonthlyPrice < 0 || dto.NegotiatedAnnualPrice < 0)
+            return BadRequest(new { message = "Der Preis darf nicht negativ sein." });
+
         if (newPlan == SubscriptionPlan.Agency)
         {
             var hasExistingPrice = subscription.NegotiatedMonthlyPrice != null || subscription.NegotiatedAnnualPrice != null;
@@ -831,6 +836,24 @@ public class SuperAdminController : ControllerBase
             if (dto.NegotiatedMonthlyPrice.HasValue) subscription.NegotiatedMonthlyPrice = dto.NegotiatedMonthlyPrice;
             if (dto.NegotiatedAnnualPrice.HasValue) subscription.NegotiatedAnnualPrice = dto.NegotiatedAnnualPrice;
         }
+        else if (newPlan != SubscriptionPlan.Trial)
+        {
+            // Starter/Professional: optional individual price (e.g. 0 € for friends & family or
+            // a discount). No price given = list price again, so a leftover Agency/individual
+            // price never silently carries over to a standard plan. A 0 € monthly price also
+            // makes the yearly interval free; any other monthly-only price leaves yearly at list.
+            if (dto.NegotiatedMonthlyPrice.HasValue || dto.NegotiatedAnnualPrice.HasValue)
+            {
+                subscription.NegotiatedMonthlyPrice = dto.NegotiatedMonthlyPrice;
+                subscription.NegotiatedAnnualPrice = dto.NegotiatedAnnualPrice
+                    ?? (dto.NegotiatedMonthlyPrice == 0 ? 0 : null);
+            }
+            else
+            {
+                subscription.NegotiatedMonthlyPrice = null;
+                subscription.NegotiatedAnnualPrice = null;
+            }
+        }
 
         subscription.Plan = newPlan;
         subscription.Status = newPlan == SubscriptionPlan.Trial
@@ -847,7 +870,7 @@ public class SuperAdminController : ControllerBase
         await _db.SaveChangesAsync();
 
         await _audit.LogAsync("subscription.plan_changed", "Subscription", subscription.Id.ToString(),
-            $"Plan geändert auf {newPlan}", id);
+            $"Plan geändert auf {newPlan}" + (subscription.NegotiatedMonthlyPrice is { } auditPrice ? $" ({auditPrice:0.00} EUR/Monat individuell)" : ""), id);
 
         // Best-effort — keeps a live Mollie subscription's price/interval in sync with this
         // manual override. No fit-check here (deliberate admin override), failures are logged

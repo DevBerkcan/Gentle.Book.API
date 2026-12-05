@@ -79,6 +79,76 @@ public class SuperAdminChangePlanTests
     }
 
     [Fact]
+    public async Task ChangePlan_ToAgencyWithZeroPrice_SucceedsAsFreeAccess()
+    {
+        using var db = TestDbContextFactory.Create();
+        var (tenant, subscription, controller) = Build(db);
+
+        var result = await controller.ChangePlan(tenant.Id, new ChangePlanDto("Agency", NegotiatedMonthlyPrice: 0m));
+
+        Assert.IsType<OkObjectResult>(result);
+        Assert.Equal(SubscriptionPlan.Agency, subscription.Plan);
+        Assert.Equal(0m, subscription.NegotiatedMonthlyPrice);
+        Assert.Equal(SubscriptionStatus.Active, subscription.Status);
+    }
+
+    [Fact]
+    public async Task ChangePlan_ToProfessionalWithZeroPrice_IsFreeForBothIntervals()
+    {
+        using var db = TestDbContextFactory.Create();
+        var (tenant, subscription, controller) = Build(db);
+
+        var result = await controller.ChangePlan(tenant.Id, new ChangePlanDto("Professional", NegotiatedMonthlyPrice: 0m));
+
+        Assert.IsType<OkObjectResult>(result);
+        Assert.Equal(SubscriptionPlan.Professional, subscription.Plan);
+        Assert.Equal(0m, subscription.NegotiatedMonthlyPrice);
+        Assert.Equal(0m, subscription.NegotiatedAnnualPrice);
+    }
+
+    [Fact]
+    public async Task ChangePlan_ToStarterWithDiscount_SetsMonthlyOnly()
+    {
+        using var db = TestDbContextFactory.Create();
+        var (tenant, subscription, controller) = Build(db, SubscriptionPlan.Professional);
+
+        var result = await controller.ChangePlan(tenant.Id, new ChangePlanDto("Starter", NegotiatedMonthlyPrice: 19m));
+
+        Assert.IsType<OkObjectResult>(result);
+        Assert.Equal(19m, subscription.NegotiatedMonthlyPrice);
+        Assert.Null(subscription.NegotiatedAnnualPrice);
+    }
+
+    [Fact]
+    public async Task ChangePlan_FromAgencyToStarterWithoutPrice_ClearsIndividualPrice()
+    {
+        using var db = TestDbContextFactory.Create();
+        var (tenant, subscription, controller) = Build(db, SubscriptionPlan.Agency);
+        subscription.NegotiatedMonthlyPrice = 149m;
+        subscription.NegotiatedAnnualPrice = 1490m;
+        db.SaveChanges();
+
+        var result = await controller.ChangePlan(tenant.Id, new ChangePlanDto("Starter"));
+
+        Assert.IsType<OkObjectResult>(result);
+        Assert.Equal(SubscriptionPlan.Starter, subscription.Plan);
+        Assert.Null(subscription.NegotiatedMonthlyPrice);
+        Assert.Null(subscription.NegotiatedAnnualPrice);
+    }
+
+    [Fact]
+    public async Task ChangePlan_ToAgencyWithNegativePrice_ReturnsBadRequest()
+    {
+        using var db = TestDbContextFactory.Create();
+        var (tenant, subscription, controller) = Build(db);
+
+        var result = await controller.ChangePlan(tenant.Id, new ChangePlanDto("Agency", NegotiatedMonthlyPrice: -1m));
+
+        Assert.IsType<BadRequestObjectResult>(result);
+        Assert.NotEqual(SubscriptionPlan.Agency, subscription.Plan);
+    }
+
+    [Fact]
     public async Task ChangePlan_ToAgencyWithExistingPriceAlreadyOnFile_SucceedsWithoutResendingPrice()
     {
         using var db = TestDbContextFactory.Create();
