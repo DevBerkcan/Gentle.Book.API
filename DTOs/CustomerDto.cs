@@ -1,4 +1,4 @@
-﻿namespace GentleBook.Api.DTOs;
+namespace GentleBook.Api.DTOs;
 
 // ── Customer List ───────────────────────────────────────────────
 
@@ -10,7 +10,14 @@ public record CustomerListItemDto(
     int TotalBookings,
     DateTime? LastVisit,
     DateTime CreatedAt,
-    int LoyaltyPoints
+    int LoyaltyPoints,
+    // Kundenpflege: 0 completed visits = never been here ("Neukunde"); reminder-email consent
+    // ("Confirmed" | "Pending" | "OptedOut" | "None"); rhythm status
+    // ("NoVisit" | "Upcoming" | "NotYet" | "Due" | "Reminded") and its due date.
+    int CompletedVisits = 0,
+    string MarketingConsent = "None",
+    string? RecallStatus = null,
+    string? RecallDueOn = null
 );
 
 // ── Customer Details ────────────────────────────────────────────

@@ -742,6 +742,19 @@ public class GentleBookDbContext : DbContext
             entity.HasIndex(e => e.ReferralCode).IsUnique();
         });
 
+        // ── Kunden erinnern (Rhythmus) + Einwilligung für Erinnerungs-E-Mails ──
+        modelBuilder.Entity<Customer>(entity =>
+        {
+            entity.Property(e => e.MarketingConsentSource).HasMaxLength(100);
+            entity.Property(e => e.MarketingToken).HasMaxLength(64);
+            entity.HasIndex(e => e.MarketingToken).IsUnique();
+        });
+        modelBuilder.Entity<TenantSettings>(entity =>
+        {
+            entity.Property(e => e.RecallDefaultWeeks).HasDefaultValue(6);
+            entity.Property(e => e.RecallEmailText).HasMaxLength(2000);
+        });
+
         modelBuilder.Entity<Referral>(entity =>
         {
             entity.HasKey(e => e.Id);

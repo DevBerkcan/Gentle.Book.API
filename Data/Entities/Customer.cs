@@ -36,6 +36,20 @@ public class Customer
     public Guid? MergedIntoCustomerId { get; set; }
     public DateTime? MergedAt { get; set; }
 
+    // ── Erinnerungs-/Werbe-E-Mails (§ 7 Abs. 2 UWG: nur mit ausdrücklicher Einwilligung) ──
+    // See CustomerMarketingRules. Consent is only "given" once confirmed (double opt-in link)
+    // or recorded by the studio (e.g. signed paper form). An opt-out clears MarketingConsentAt.
+    public DateTime? MarketingConsentAt { get; set; }
+    /// <summary>Where the consent came from, e.g. "Online-Buchung (Double-Opt-In)" or "Im Studio erfasst".</summary>
+    public string? MarketingConsentSource { get; set; }
+    /// <summary>Checkbox ticked online, confirmation link not clicked yet.</summary>
+    public DateTime? MarketingConsentRequestedAt { get; set; }
+    public DateTime? MarketingOptOutAt { get; set; }
+    /// <summary>Random secret for the confirm / unsubscribe links. Cleared on GDPR erasure.</summary>
+    public string? MarketingToken { get; set; }
+    /// <summary>Last "Zeit für Ihren nächsten Termin" email — prevents reminding twice for the same visit.</summary>
+    public DateTime? LastRecallSentAt { get; set; }
+
     // Navigation
     public Tenant Tenant { get; set; } = null!;
     public ICollection<Booking> Bookings { get; set; } = new List<Booking>();

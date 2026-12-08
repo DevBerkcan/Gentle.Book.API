@@ -71,7 +71,13 @@ public record BookingListItemDto(
     // (a matched customer record's name vs. who this specific booking was actually made
     // under, e.g. a partner booking under a shared email). Null if it matches CustomerName
     // or wasn't captured (bookings created before this field existed).
-    string? BookingContactName = null
+    string? BookingContactName = null,
+    // "Neukunde" hint for the admin: the customer record was created by this booking (did not
+    // exist before). PreviousVisits = completed visits before this appointment.
+    bool? IsNewCustomer = null,
+    int? PreviousVisits = null,
+    Guid? CustomerId = null,
+    string? AdminNotes = null
 );
 
 // Update Booking Status Request

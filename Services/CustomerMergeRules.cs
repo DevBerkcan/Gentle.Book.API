@@ -172,11 +172,29 @@ public static partial class CustomerMergeRules
         if (source.LastVisit > (target.LastVisit ?? DateTime.MinValue)) target.LastVisit = source.LastVisit;
         if (source.ConsentGivenAt != null && (target.ConsentGivenAt == null || source.ConsentGivenAt < target.ConsentGivenAt))
             target.ConsentGivenAt = source.ConsentGivenAt;
+        // Reminder-email consent belongs to an email address: only carry it over when the kept
+        // record ends up with the duplicate's address, and never over a newer opt-out.
+        var sameAddress = !string.IsNullOrWhiteSpace(source.Email) && string.Equals(target.Email?.Trim(), source.Email.Trim(), StringComparison.OrdinalIgnoreCase);
+        if (sameAddress && source.MarketingConsentAt != null && target.MarketingConsentAt == null
+            && (target.MarketingOptOutAt == null || target.MarketingOptOutAt < source.MarketingConsentAt))
+        {
+            target.MarketingConsentAt = source.MarketingConsentAt;
+            target.MarketingConsentSource = source.MarketingConsentSource;
+            target.MarketingOptOutAt = null;
+        }
+        if (sameAddress && source.MarketingOptOutAt != null && source.MarketingOptOutAt > (target.MarketingConsentAt ?? DateTime.MinValue))
+        {
+            target.MarketingConsentAt = null;
+            target.MarketingConsentSource = null;
+            target.MarketingOptOutAt = source.MarketingOptOutAt;
+        }
+        if (source.LastRecallSentAt > (target.LastRecallSentAt ?? DateTime.MinValue)) target.LastRecallSentAt = source.LastRecallSentAt;
         target.UpdatedAt = now;
 
         // Links already sent to the duplicate keep working if the kept record has none yet.
         var carryPass = target.PassToken == null ? source.PassToken : null;
         var carryCode = target.ReferralCode == null ? source.ReferralCode : null;
+        var carryMarketingToken = sameAddress && target.MarketingToken == null ? source.MarketingToken : null;
 
         source.FirstName = "Zusammengeführt";
         source.LastName = "";
@@ -188,6 +206,8 @@ public static partial class CustomerMergeRules
         source.IsEmailVerified = false;
         source.PassToken = null;
         source.ReferralCode = null;
+        CustomerMarketingRules.ClearForErasure(source);
+        source.MarketingOptOutAt = null;
         source.LoyaltyPoints = 0;
         source.TotalBookings = 0;
         source.NoShowCount = 0;
@@ -196,10 +216,11 @@ public static partial class CustomerMergeRules
         source.UpdatedAt = now;
         await db.SaveChangesAsync(); // frees the unique pass token / referral code first
 
-        if (carryPass != null || carryCode != null)
+        if (carryPass != null || carryCode != null || carryMarketingToken != null)
         {
             if (carryPass != null) target.PassToken = carryPass;
             if (carryCode != null) target.ReferralCode = carryCode;
+            if (carryMarketingToken != null) target.MarketingToken = carryMarketingToken;
             await db.SaveChangesAsync();
         }
 

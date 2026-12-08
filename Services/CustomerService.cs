@@ -1,4 +1,4 @@
-﻿using GentleBook.Api.Data;
+using GentleBook.Api.Data;
 using GentleBook.Api.Data.Entities;
 using GentleBook.Api.DTOs;
 using Microsoft.EntityFrameworkCore;
@@ -64,8 +64,25 @@ public class CustomerService
             .Take(pageSize)
             .ToListAsync();
 
+        // Rhythm ("Kunden erinnern"): interval of the last completed visit's service, else the
+        // studio default — same rules as CustomerCareController's recall list.
+        var tenantIdForRecall = _tenantContext.TenantId;
+        var serviceIntervals = await _context.Services.AsNoTracking()
+            .Where(s => tenantIdForRecall == null || s.TenantId == tenantIdForRecall)
+            .Select(s => new { s.Id, s.Name, s.RecallIntervalWeeks })
+            .ToDictionaryAsync(s => s.Id, s => (s.Name, s.RecallIntervalWeeks));
+        var defaultWeeks = await _context.TenantSettings.AsNoTracking()
+            .Where(s => s.TenantId == tenantIdForRecall).Select(s => (int?)s.RecallDefaultWeeks).FirstOrDefaultAsync() ?? 6;
+        var berlin = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
+        var todayLocal = DateOnly.FromDateTime(berlin);
+        var nowLocal = TimeOnly.FromDateTime(berlin);
+
         var customers = pageCustomers.Select(c =>
         {
+            var recall = CustomerMarketingRules.Compute(
+                c.Bookings.Select(b => new CustomerMarketingRules.VisitRow(c.Id, b.ServiceId, b.BookingDate, b.StartTime, b.Status)),
+                serviceIntervals, defaultWeeks, c.LastRecallSentAt, todayLocal, nowLocal);
+
             var lastVisit = c.Bookings
                 .Where(b => b.Status == BookingStatus.Completed)
                 .Select(b => b.BookingDate.ToDateTime(b.StartTime))
@@ -81,7 +98,11 @@ public class CustomerService
                 c.Bookings.Count,
                 lastVisit,
                 c.CreatedAt,
-                c.LoyaltyPoints
+                c.LoyaltyPoints,
+                c.Bookings.Count(b => b.Status == BookingStatus.Completed),
+                CustomerMarketingRules.ConsentState(c),
+                recall.Status,
+                recall.DueOn?.ToString("yyyy-MM-dd")
             );
         }).ToList();
 
@@ -312,10 +333,17 @@ public class CustomerService
         customer.IsEmailVerified = false;
         customer.PassToken = null;      // personal Studio-Pass link stops working
         customer.ReferralCode = null;   // shared referral link stops working
+        CustomerMarketingRules.ClearForErasure(customer); // no more reminder emails, links dead
         customer.UpdatedAt = DateTime.UtcNow;
 
+        // Treatment notes in the Kundenakte are personal (often health-related) data about this
+        // person — erased together with the customer's own notes. (NiSV protocols are separate
+        // and kept for their statutory retention period.)
         foreach (var booking in customer.Bookings)
+        {
             booking.CustomerNotes = null;
+            booking.AdminNotes = null;
+        }
 
         var activePackages = await _context.TreatmentPackages
             .Where(p => p.CustomerId == customer.Id && p.Status == TreatmentPackageStatus.Active)
@@ -369,6 +397,15 @@ public class CustomerService
                 customer.NoShowCount,
                 customer.ConsentGivenAt,
                 customer.LoyaltyPoints,
+                ReminderEmails = new
+                {
+                    ConsentState = CustomerMarketingRules.ConsentState(customer),
+                    customer.MarketingConsentAt,
+                    customer.MarketingConsentSource,
+                    customer.MarketingConsentRequestedAt,
+                    customer.MarketingOptOutAt,
+                    customer.LastRecallSentAt,
+                },
             },
             Bookings = customer.Bookings
                 .OrderByDescending(b => b.BookingDate)
@@ -432,7 +469,11 @@ public class CustomerService
                 c.TotalBookings,
                 c.LastVisit,
                 c.CreatedAt,
-                c.LoyaltyPoints
+                c.LoyaltyPoints,
+                0,
+                "None",
+                null,
+                null
             ))
             .ToListAsync();
     }

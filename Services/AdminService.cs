@@ -76,6 +76,9 @@ public class AdminService
             })
             .ToListAsync();
 
+        var todayHistory = await CustomerMarketingRules.HistoryForBookingsAsync(_context,
+            todayBookings.Select(b => (b.Booking.Id, b.Booking.CustomerId, b.Booking.BookingDate, b.Booking.StartTime, b.Booking.CreatedAt)).ToList());
+
         var todayOverview = new TodayOverviewDto(
             today.ToString("yyyy-MM-dd"),
             todayBookings.Count,
@@ -99,7 +102,11 @@ public class AdminService
                 b.Booking.CustomerNotes,
                 b.Booking.CreatedAt,
                 b.Booking.RedeemedVoucherCode,
-                b.Booking.VoucherDiscountAmount
+                b.Booking.VoucherDiscountAmount,
+                null,
+                todayHistory.TryGetValue(b.Booking.Id, out var th) ? th.IsNewCustomer : null,
+                th?.PreviousVisits,
+                b.Booking.CustomerId
             )).ToList()
         );
 
@@ -322,6 +329,9 @@ public class AdminService
             .Take(filter.PageSize)
             .ToListAsync();
 
+        var history = await CustomerMarketingRules.HistoryForBookingsAsync(_context,
+            bookings.Select(b => (b.Id, b.CustomerId, b.BookingDate, b.StartTime, b.CreatedAt)).ToList());
+
         var items = bookings.Select(b =>
         {
             // Create customer name safely
@@ -358,7 +368,11 @@ public class AdminService
                 b.CreatedAt,
                 b.RedeemedVoucherCode,
                 b.VoucherDiscountAmount,
-                bookingContactName
+                bookingContactName,
+                history.TryGetValue(b.Id, out var h) ? h.IsNewCustomer : null,
+                h?.PreviousVisits,
+                b.CustomerId,
+                b.AdminNotes
             );
         }).ToList();
 
@@ -430,7 +444,10 @@ public class AdminService
         }
 
         booking.Status = newStatus;
-        booking.AdminNotes = dto.AdminNotes;
+        // Only touch the treatment note when one was actually sent — the status buttons send
+        // none, and used to wipe a note written in the customer record (Kundenakte).
+        if (dto.AdminNotes != null)
+            booking.AdminNotes = string.IsNullOrWhiteSpace(dto.AdminNotes) ? null : dto.AdminNotes.Trim();
         booking.UpdatedAt = DateTime.UtcNow;
 
         if (newStatus == BookingStatus.Cancelled && !booking.CancelledAt.HasValue)

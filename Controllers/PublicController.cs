@@ -43,6 +43,60 @@ public class PublicController : ControllerBase
         return Ok(new { message = "E-Mail erfolgreich bestätigt. Vielen Dank!" });
     }
 
+    // ── Terminerinnerungen: Double-Opt-In bestätigen / abmelden ─────────────
+    // The links in the emails open a frontend page (/email-preferences) that calls these.
+    // State changes are POST on purpose: mail scanners prefetch GET links and must not
+    // confirm or unsubscribe on the customer's behalf.
+
+    public record EmailPreferenceTokenDto(string Token);
+
+    private async Task<(GentleBook.Api.Data.Entities.Customer? customer, string studioName)> FindByMarketingTokenAsync(string? token)
+    {
+        if (string.IsNullOrWhiteSpace(token) || token.Length > 64) return (null, "");
+        var customer = await _db.Customers.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.MarketingToken == token);
+        if (customer == null) return (null, "");
+        var studio = await _db.TenantSettings.IgnoreQueryFilters().AsNoTracking()
+            .Where(x => x.TenantId == customer.TenantId).Select(x => x.CompanyName).FirstOrDefaultAsync()
+            ?? await _db.Tenants.IgnoreQueryFilters().Where(t => t.Id == customer.TenantId).Select(t => t.Name).FirstOrDefaultAsync()
+            ?? "";
+        return (customer, studio);
+    }
+
+    [HttpGet("/api/public/email-preferences")]
+    public async Task<IActionResult> GetEmailPreferences([FromQuery] string token)
+    {
+        var (customer, studio) = await FindByMarketingTokenAsync(token);
+        if (customer == null) return NotFound(new { message = "Link ungültig oder nicht mehr gültig." });
+        return Ok(new { studioName = studio, state = Services.CustomerMarketingRules.ConsentState(customer) });
+    }
+
+    [HttpPost("/api/public/email-preferences/confirm")]
+    public async Task<IActionResult> ConfirmEmailPreferences([FromBody] EmailPreferenceTokenDto dto)
+    {
+        var (customer, studio) = await FindByMarketingTokenAsync(dto.Token);
+        if (customer == null) return NotFound(new { message = "Link ungültig oder nicht mehr gültig." });
+        if (customer.MarketingConsentAt == null)
+        {
+            // Only a pending request can be confirmed — a customer who unsubscribed later must
+            // tick the box again at a new booking (an old confirm link must not re-subscribe them).
+            if (Services.CustomerMarketingRules.ConsentState(customer) != "Pending")
+                return Conflict(new { message = "Diese Bestätigung ist nicht mehr gültig.", studioName = studio });
+            Services.CustomerMarketingRules.Confirm(customer, Services.CustomerMarketingRules.SourceOnline, DateTime.UtcNow);
+            await _db.SaveChangesAsync();
+        }
+        return Ok(new { studioName = studio, state = "Confirmed" });
+    }
+
+    [HttpPost("/api/public/email-preferences/unsubscribe")]
+    public async Task<IActionResult> UnsubscribeEmailPreferences([FromBody] EmailPreferenceTokenDto dto)
+    {
+        var (customer, studio) = await FindByMarketingTokenAsync(dto.Token);
+        if (customer == null) return NotFound(new { message = "Link ungültig oder nicht mehr gültig." });
+        Services.CustomerMarketingRules.OptOut(customer, DateTime.UtcNow);
+        await _db.SaveChangesAsync();
+        return Ok(new { studioName = studio, state = "OptedOut" });
+    }
+
     /// <summary>Diagnostics — no DB required.</summary>
     [HttpGet("ping")]
     public IActionResult Ping() => Ok(new { ok = true, time = DateTime.UtcNow });
