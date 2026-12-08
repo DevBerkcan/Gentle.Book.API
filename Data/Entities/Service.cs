@@ -15,6 +15,8 @@ public class Service
     public Guid? LocationId { get; set; }
     public bool IsActive { get; set; } = true;
     public int DisplayOrder { get; set; } = 0;
+    /// <summary>NiSV technology used by this treatment (null = not a NiSV treatment). Only enforced while the studio's NiSV module is on.</summary>
+    public NisvTechnology? NisvTechnology { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

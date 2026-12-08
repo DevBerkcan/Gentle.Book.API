@@ -406,6 +406,16 @@ public class SubscriptionService
             db.BrandImportResults.RemoveRange(await db.BrandImportResults.Where(x => x.TenantId == tenantId).ToListAsync());
             db.BrandImportJobs.RemoveRange(await db.BrandImportJobs.Where(x => x.TenantId == tenantId).ToListAsync());
 
+            // NiSV protocols, Gerätebuch and Fachkunde. The studio (Betreiber) owns the 10-year
+            // retention duty; the 30-day window + data export (BuildTenantDataExportAsync includes
+            // all NiSV data) is when it takes them over. Removed before Customers/Employees
+            // because NisvConsultation/NisvTreatmentRecord.CustomerId is a Restrict FK.
+            db.NisvTreatmentRecords.RemoveRange(await db.NisvTreatmentRecords.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());
+            db.NisvConsultations.RemoveRange(await db.NisvConsultations.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());
+            db.NisvDeviceLogEntries.RemoveRange(await db.NisvDeviceLogEntries.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());
+            db.NisvDevices.RemoveRange(await db.NisvDevices.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());
+            db.NisvQualifications.RemoveRange(await db.NisvQualifications.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());
+
             // Booking and business data, restrictive dependants first.
             db.EmailLogs.RemoveRange(await db.EmailLogs.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());
             db.WaitlistEntries.RemoveRange(await db.WaitlistEntries.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());

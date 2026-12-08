@@ -454,6 +454,12 @@ public class SuperAdminController : ControllerBase
             await _db.EmailLogs.IgnoreQueryFilters().Where(e => e.TenantId == id).ExecuteDeleteAsync();
             await _db.WaitlistEntries.IgnoreQueryFilters().Where(w => w.TenantId == id).ExecuteDeleteAsync();
             await _db.EmployeeNotes.IgnoreQueryFilters().Where(n => n.TenantId == id).ExecuteDeleteAsync();
+            // NiSV: Customer FK is Restrict, Tenant FKs are NoAction — remove explicitly first.
+            await _db.NisvTreatmentRecords.IgnoreQueryFilters().Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await _db.NisvConsultations.IgnoreQueryFilters().Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await _db.NisvDeviceLogEntries.IgnoreQueryFilters().Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await _db.NisvDevices.IgnoreQueryFilters().Where(x => x.TenantId == id).ExecuteDeleteAsync();
+            await _db.NisvQualifications.IgnoreQueryFilters().Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await _db.Bookings.IgnoreQueryFilters().Where(b => b.TenantId == id).ExecuteDeleteAsync();
             await _db.TreatmentPackages.IgnoreQueryFilters().Where(p => p.TenantId == id).ExecuteDeleteAsync();
             await _db.Referrals.IgnoreQueryFilters().Where(r => r.TenantId == id).ExecuteDeleteAsync();
@@ -790,6 +796,48 @@ public class SuperAdminController : ControllerBase
             plan = plan.ToString(),
             availableForPlan = PriceCalculatorGate.IsAllowed(plan),
         });
+    }
+
+    // ── NiSV-Modul ───────────────────────────────────────────────
+    // Same switch the studio's own TenantAdmin has (NisvController.UpdateSettings), so a
+    // SuperAdmin can set it up during onboarding. Beauty + Pro/Agency/Trial only (NisvGate).
+    [HttpGet("tenants/{id:guid}/nisv")]
+    public async Task<IActionResult> GetTenantNisv(Guid id)
+    {
+        if (ForbidIfNotSuperAdmin() is { } err) return err;
+        if (!await _db.Tenants.AnyAsync(t => t.Id == id)) return NotFound();
+
+        var status = await NisvRules.GetStatusAsync(_db, id);
+        var settings = await _db.TenantSettings.AsNoTracking().FirstOrDefaultAsync(s => s.TenantId == id);
+        return Ok(new
+        {
+            available = status.Available,
+            unavailableReason = status.UnavailableReason,
+            switchedOn = settings?.NisvEnabled == true,
+            enabled = status.Enabled,
+            enabledAt = settings?.NisvEnabledAt,
+        });
+    }
+
+    [HttpPut("tenants/{id:guid}/nisv")]
+    public async Task<IActionResult> SetTenantNisv(Guid id, [FromBody] UpdateNisvSettingsDto dto)
+    {
+        if (ForbidIfNotSuperAdmin() is { } err) return err;
+        var settings = await _db.TenantSettings.FirstOrDefaultAsync(s => s.TenantId == id);
+        if (settings == null) return NotFound();
+
+        var status = await NisvRules.GetStatusAsync(_db, id);
+        if (dto.Enabled && !status.Available)
+            return BadRequest(new { message = status.UnavailableReason });
+
+        settings.NisvEnabled = dto.Enabled;
+        if (dto.Enabled && settings.NisvEnabledAt == null) settings.NisvEnabledAt = DateTime.UtcNow;
+        settings.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        await _audit.LogAsync(dto.Enabled ? "nisv.enabled" : "nisv.disabled", "TenantSettings", settings.Id.ToString(),
+            dto.Enabled ? "NiSV-Modul durch SuperAdmin aktiviert" : "NiSV-Modul durch SuperAdmin deaktiviert (Protokolle bleiben erhalten)", id);
+
+        return await GetTenantNisv(id);
     }
 
     /// <summary>Upgrade or change a tenant's subscription plan.</summary>

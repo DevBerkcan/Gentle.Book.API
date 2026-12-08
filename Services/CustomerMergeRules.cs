@@ -135,6 +135,13 @@ public static partial class CustomerMergeRules
         var conversations = await db.AiConversations.Where(c => c.CustomerId == sourceId && c.TenantId == tenantId).ToListAsync();
         foreach (var c in conversations) c.CustomerId = targetId;
 
+        // NiSV protocols follow the person (10-year retention). Their CustomerName snapshot is
+        // kept as documented at the time — never rewritten.
+        var nisvConsultations = await db.NisvConsultations.Where(c => c.CustomerId == sourceId && c.TenantId == tenantId).ToListAsync();
+        foreach (var c in nisvConsultations) c.CustomerId = targetId;
+        var nisvTreatments = await db.NisvTreatmentRecords.Where(r => r.CustomerId == sourceId && r.TenantId == tenantId).ToListAsync();
+        foreach (var r in nisvTreatments) r.CustomerId = targetId;
+
         // Referrals: ReferredCustomerId is unique, and a merge must never turn into a self-referral.
         // Rows that cannot move stay on the (anonymized) duplicate as history.
         var movedReferrals = 0;

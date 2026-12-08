@@ -87,6 +87,11 @@ public class BookingService
                 throw new InvalidOperationException("Das monatliche Buchungskontingent dieses Studios ist ausgeschöpft. Bitte kontaktieren Sie das Studio direkt.");
         }
 
+        // 2d. NiSV: a NiSV treatment may only be booked with staff holding a valid Fachkunde.
+        var nisvError = await NisvRules.ValidateEmployeeForBookingAsync(_context, tenantId, service, dto.EmployeeId, bookingDate);
+        if (nisvError != null)
+            throw new InvalidOperationException(nisvError);
+
         // 3. Check slot availability inside a serializable transaction to prevent race conditions.
         // Serializable (not RepeatableRead) is required to also block phantom inserts from a
         // concurrent request for the same slot — RepeatableRead only locks rows already read.
