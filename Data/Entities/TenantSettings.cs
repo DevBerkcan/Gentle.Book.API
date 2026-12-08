@@ -134,6 +134,8 @@ public class TenantSettings
     public int RecallDefaultWeeks { get; set; } = 6;
     /// <summary>Optional personal text for the reminder email (plain text, max 2000).</summary>
     public string? RecallEmailText { get; set; }
+    /// <summary>Send reminders automatically every morning to due customers with consent (RecallAutoSendService).</summary>
+    public bool RecallAutoSend { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

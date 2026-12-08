@@ -129,6 +129,33 @@ public static class CustomerMarketingRules
         return new RecallInfo(lastVisit, last.ServiceId, svc.Name, weeks, dueOn, hasUpcoming, status);
     }
 
+    /// <summary>Studio-local "today/now" (all studios are in Germany, Europe/Berlin).</summary>
+    public static (DateOnly today, TimeOnly now) StudioNow()
+    {
+        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
+        return (DateOnly.FromDateTime(local), TimeOnly.FromDateTime(local));
+    }
+
+    /// <summary>Rhythm status for the given customers of one studio (used by the admin list and the daily auto-send).</summary>
+    public static async Task<Dictionary<Guid, RecallInfo>> ComputeForCustomersAsync(
+        GentleBookDbContext db, Guid tenantId, IReadOnlyCollection<Customer> customers, DateOnly today, TimeOnly now)
+    {
+        var ids = customers.Select(c => c.Id).ToList();
+        var rows = await db.Bookings.IgnoreQueryFilters().AsNoTracking()
+            .Where(b => b.TenantId == tenantId && ids.Contains(b.CustomerId))
+            .Select(b => new VisitRow(b.CustomerId, b.ServiceId, b.BookingDate, b.StartTime, b.Status))
+            .ToListAsync();
+        var services = await db.Services.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.TenantId == tenantId)
+            .Select(s => new { s.Id, s.Name, s.RecallIntervalWeeks })
+            .ToDictionaryAsync(s => s.Id, s => (s.Name, s.RecallIntervalWeeks));
+        var defaultWeeks = await db.TenantSettings.IgnoreQueryFilters().AsNoTracking()
+            .Where(s => s.TenantId == tenantId).Select(s => (int?)s.RecallDefaultWeeks).FirstOrDefaultAsync() ?? 6;
+
+        var byCustomer = rows.ToLookup(r => r.CustomerId);
+        return customers.ToDictionary(c => c.Id, c => Compute(byCustomer[c.Id], services, defaultWeeks, c.LastRecallSentAt, today, now));
+    }
+
     public sealed record CustomerHistory(bool IsNewCustomer, int PreviousVisits);
 
     /// <summary>

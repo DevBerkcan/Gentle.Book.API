@@ -61,12 +61,7 @@ public class CustomerCareController : ControllerBase
         }));
     }
 
-    private (DateOnly today, TimeOnly now) StudioNow()
-    {
-        var tz = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
-        var local = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, tz);
-        return (DateOnly.FromDateTime(local), TimeOnly.FromDateTime(local));
-    }
+    private static (DateOnly today, TimeOnly now) StudioNow() => CustomerMarketingRules.StudioNow();
 
     // ── Kundenakte ────────────────────────────────────────────────
 
@@ -177,24 +172,10 @@ public class CustomerCareController : ControllerBase
 
     // ── Kunden erinnern ───────────────────────────────────────────
 
-    private async Task<Dictionary<Guid, CustomerMarketingRules.RecallInfo>> ComputeRecallAsync(Guid tenantId, IReadOnlyCollection<Customer> customers)
+    private Task<Dictionary<Guid, CustomerMarketingRules.RecallInfo>> ComputeRecallAsync(Guid tenantId, IReadOnlyCollection<Customer> customers)
     {
-        var ids = customers.Select(c => c.Id).ToList();
-        var rows = await _db.Bookings.AsNoTracking()
-            .Where(b => b.TenantId == tenantId && ids.Contains(b.CustomerId))
-            .Select(b => new CustomerMarketingRules.VisitRow(b.CustomerId, b.ServiceId, b.BookingDate, b.StartTime, b.Status))
-            .ToListAsync();
-        var services = await _db.Services.AsNoTracking()
-            .Where(s => s.TenantId == tenantId)
-            .Select(s => new { s.Id, s.Name, s.RecallIntervalWeeks })
-            .ToDictionaryAsync(s => s.Id, s => (s.Name, s.RecallIntervalWeeks));
-        var defaultWeeks = await _db.TenantSettings.AsNoTracking()
-            .Where(s => s.TenantId == tenantId).Select(s => (int?)s.RecallDefaultWeeks).FirstOrDefaultAsync() ?? 6;
-
         var (today, now) = StudioNow();
-        var byCustomer = rows.ToLookup(r => r.CustomerId);
-        return customers.ToDictionary(c => c.Id, c =>
-            CustomerMarketingRules.Compute(byCustomer[c.Id], services, defaultWeeks, c.LastRecallSentAt, today, now));
+        return CustomerMarketingRules.ComputeForCustomersAsync(_db, tenantId, customers, today, now);
     }
 
     /// <summary>filter: due (default) | reminded | upcoming | notyet | all</summary>
@@ -328,11 +309,13 @@ public class CustomerCareController : ControllerBase
         {
             defaultWeeks = settings?.RecallDefaultWeeks ?? 6,
             emailText = settings?.RecallEmailText,
+            autoSend = settings?.RecallAutoSend ?? false,
+            autoSendMaxOverdueDays = RecallAutoSendService.MaxOverdueDays,
             services,
         });
     }
 
-    public record UpdateRecallSettingsDto(int DefaultWeeks, string? EmailText);
+    public record UpdateRecallSettingsDto(int DefaultWeeks, string? EmailText, bool? AutoSend = null);
 
     [HttpPut("recall/settings")]
     public async Task<IActionResult> UpdateRecallSettings([FromBody] UpdateRecallSettingsDto dto)
@@ -348,9 +331,15 @@ public class CustomerCareController : ControllerBase
         if (settings == null) return NotFound();
         settings.RecallDefaultWeeks = dto.DefaultWeeks;
         settings.RecallEmailText = string.IsNullOrEmpty(text) ? null : text;
+        var autoSendChanged = dto.AutoSend is { } auto && auto != settings.RecallAutoSend;
+        if (dto.AutoSend is { } autoSend) settings.RecallAutoSend = autoSend;
         settings.UpdatedAt = DateTime.UtcNow;
         await _db.SaveChangesAsync();
-        return Ok(new { defaultWeeks = settings.RecallDefaultWeeks, emailText = settings.RecallEmailText });
+        if (autoSendChanged)
+            await _audit.LogAsync(settings.RecallAutoSend ? "customer.recall.auto_send.enabled" : "customer.recall.auto_send.disabled",
+                "TenantSettings", settings.Id.ToString(),
+                settings.RecallAutoSend ? "Automatischer Versand der Terminerinnerungen eingeschaltet" : "Automatischer Versand der Terminerinnerungen ausgeschaltet", tenantId);
+        return Ok(new { defaultWeeks = settings.RecallDefaultWeeks, emailText = settings.RecallEmailText, autoSend = settings.RecallAutoSend });
     }
 
     public record SetServiceIntervalDto(int? Weeks);

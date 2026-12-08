@@ -344,4 +344,66 @@ public class CustomerCareTests
         var booking = AddBooking(db, s, Today.AddDays(-1), BookingStatus.Completed);
         Assert.IsType<OkObjectResult>(await controller.UpdateTreatmentNote(s.Customer.Id, booking.Id, new CustomerCareController.UpdateTreatmentNoteDto("Notiz")));
     }
+
+    // ── Automatischer Versand ─────────────────────────────────────
+
+    private static Customer AddConsentedCustomer(GentleBookDbContext db, Studio s, string name)
+    {
+        var c = new Customer { TenantId = s.Tenant.Id, FirstName = name, LastName = "Kundin", Email = $"{name.ToLower()}-{Guid.NewGuid():N}@example.de" };
+        CustomerMarketingRules.Confirm(c, CustomerMarketingRules.SourceStudio, DateTime.UtcNow.AddMonths(-6));
+        db.Customers.Add(c);
+        db.SaveChanges();
+        return c;
+    }
+
+    [Fact]
+    public async Task AutoSend_RemindsDueCustomersWithConsent_OncePerVisit()
+    {
+        var s = Seed(serviceWeeks: 4, plan: SubscriptionPlan.Professional);
+        using var db = Db(s);
+        var due = AddConsentedCustomer(db, s, "Fällig");
+        AddBooking(db, s, Today.AddDays(-35), BookingStatus.Completed, due.Id);              // due 7 days ago
+        var longGone = AddConsentedCustomer(db, s, "Lange");
+        AddBooking(db, s, Today.AddDays(-28 - 90), BookingStatus.Completed, longGone.Id);    // overdue 90 days > 60
+        var notYet = AddConsentedCustomer(db, s, "Bald");
+        AddBooking(db, s, Today.AddDays(-10), BookingStatus.Completed, notYet.Id);
+        AddBooking(db, s, Today.AddDays(-35), BookingStatus.Completed);                      // s.Customer: due, but no consent
+
+        var jobs = new FakeBackgroundJobClient();
+        var (today, now) = CustomerMarketingRules.StudioNow();
+        Assert.Equal(1, await RecallAutoSendService.RunForTenantAsync(db, jobs, s.Tenant.Id, today, now));
+        Assert.Single(jobs.CreatedJobs);
+        Assert.NotNull((await db.Customers.AsNoTracking().FirstAsync(c => c.Id == due.Id)).LastRecallSentAt);
+
+        // Next morning: already reminded for this visit → nothing again.
+        Assert.Equal(0, await RecallAutoSendService.RunForTenantAsync(db, jobs, s.Tenant.Id, today.AddDays(1), now));
+        Assert.Single(jobs.CreatedJobs);
+    }
+
+    [Fact]
+    public async Task AutoSend_SkipsStarterPlan()
+    {
+        var s = Seed(serviceWeeks: 4, plan: SubscriptionPlan.Starter);
+        using var db = Db(s);
+        var due = AddConsentedCustomer(db, s, "Fällig");
+        AddBooking(db, s, Today.AddDays(-35), BookingStatus.Completed, due.Id);
+
+        var jobs = new FakeBackgroundJobClient();
+        var (today, now) = CustomerMarketingRules.StudioNow();
+        Assert.Equal(0, await RecallAutoSendService.RunForTenantAsync(db, jobs, s.Tenant.Id, today, now));
+        Assert.Empty(jobs.CreatedJobs);
+    }
+
+    [Fact]
+    public async Task Settings_AutoSendCanBeSwitched()
+    {
+        var s = Seed(plan: SubscriptionPlan.Professional);
+        using var db = Db(s);
+        var (controller, _) = Controller(db, s.Tenant.Id);
+        Assert.IsType<OkObjectResult>(await controller.UpdateRecallSettings(new CustomerCareController.UpdateRecallSettingsDto(6, null, true)));
+        Assert.True((await db.TenantSettings.AsNoTracking().FirstAsync(x => x.TenantId == s.Tenant.Id)).RecallAutoSend);
+        // Older clients that don't send the flag leave it unchanged.
+        Assert.IsType<OkObjectResult>(await controller.UpdateRecallSettings(new CustomerCareController.UpdateRecallSettingsDto(8, null)));
+        Assert.True((await db.TenantSettings.AsNoTracking().FirstAsync(x => x.TenantId == s.Tenant.Id)).RecallAutoSend);
+    }
 }

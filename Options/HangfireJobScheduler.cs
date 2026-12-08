@@ -1,4 +1,4 @@
-﻿using GentleBook.Api.Services;
+using GentleBook.Api.Services;
 using GentleBook.Api.Services.AI;
 using Hangfire;
 
@@ -76,6 +76,13 @@ namespace GentleBook.Api.Options
                 "nisv-retention-cleanup",
                 s => s.DeleteExpiredProtocolsAsync(),
                 "30 2 * * *");
+
+            // Daily 08:00 UTC (09:00/10:00 in Germany) — "Kunden erinnern": automatic reminders for
+            // studios that switched it on (TenantSettings.RecallAutoSend), consent only.
+            _recurringJobManager.AddOrUpdate<RecallAutoSendService>(
+                "recall-auto-send",
+                s => s.SendDueRemindersAsync(),
+                "0 8 * * *");
 
             // Daily 07:00 UTC — Agency only: team-report digest per TenantSettings.DigestFrequency
             // (Daily tenants every run, Weekly tenants only on Mondays).

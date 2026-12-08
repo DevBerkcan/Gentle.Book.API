@@ -753,6 +753,7 @@ public class GentleBookDbContext : DbContext
         {
             entity.Property(e => e.RecallDefaultWeeks).HasDefaultValue(6);
             entity.Property(e => e.RecallEmailText).HasMaxLength(2000);
+            entity.Property(e => e.RecallAutoSend).HasDefaultValue(false);
         });
 
         modelBuilder.Entity<Referral>(entity =>

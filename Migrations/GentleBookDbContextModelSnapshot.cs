@@ -3329,6 +3329,11 @@ namespace GentleBook.Api.Migrations
                     b.Property<string>("PrivacyUrl")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("RecallAutoSend")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<int>("RecallDefaultWeeks")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
