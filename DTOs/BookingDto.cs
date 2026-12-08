@@ -14,7 +14,10 @@ public record CreateBookingDto(
     string? PackageToken = null,
     // "Freunde machen Freude": the referrer's public code from ?ref=… (optional, never trusted
     // beyond looking up a customer of the SAME studio; invalid codes are silently ignored).
-    string? ReferralCode = null
+    string? ReferralCode = null,
+    // Unticked by default on the form. True only starts the double opt-in (confirmation email);
+    // false never revokes an existing consent.
+    bool MarketingConsent = false
     // No LocationId here on purpose: Booking.LocationId is derived from the booked Service's
     // LocationId (BookingService.CreateBookingAsync) — the location is already implied by
     // which service was picked, and trusting a client-supplied location would let it diverge

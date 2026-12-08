@@ -130,6 +130,11 @@ public class TenantSettings
     public bool NisvEnabled { get; set; } = false;
     public DateTime? NisvEnabledAt { get; set; }
 
+    /// <summary>Default rhythm in weeks for "Kunden erinnern" when a service has no own interval.</summary>
+    public int RecallDefaultWeeks { get; set; } = 6;
+    /// <summary>Optional personal text for the reminder email (plain text, max 2000).</summary>
+    public string? RecallEmailText { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

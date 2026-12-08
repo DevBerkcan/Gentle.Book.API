@@ -29,6 +29,8 @@ public enum EmailType
     AdminDigest,
     VoucherIssued,
     IntakeFormReminder,
+    MarketingConsentConfirmation,
+    Recall,
 }
 
 public enum EmailStatus

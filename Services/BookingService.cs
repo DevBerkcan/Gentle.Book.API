@@ -221,8 +221,14 @@ public class BookingService
         if (package == null)
             await StudioPassRules.TryRecordReferralAsync(_context, tenantId, dto.ReferralCode, customer, booking);
 
+        var sendMarketingConfirmation = dto.MarketingConsent
+            && CustomerMarketingRules.RequestOnlineConsent(customer, DateTime.UtcNow);
+
         await _context.SaveChangesAsync();
         await tx.CommitAsync();
+
+        if (sendMarketingConfirmation)
+            _jobs.Enqueue<EmailService>(s => s.SendMarketingConsentConfirmationAsync(customer.Id));
 
         _logger.LogInformation(
             "Booking created: {BookingId} for customer {Email} on {Date} at {Time}, employee: {EmployeeId}",

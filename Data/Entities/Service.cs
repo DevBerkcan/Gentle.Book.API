@@ -17,6 +17,8 @@ public class Service
     public int DisplayOrder { get; set; } = 0;
     /// <summary>NiSV technology used by this treatment (null = not a NiSV treatment). Only enforced while the studio's NiSV module is on.</summary>
     public NisvTechnology? NisvTechnology { get; set; }
+    /// <summary>Recommended weeks until the next appointment ("Rhythmus"); null = studio default (TenantSettings.RecallDefaultWeeks).</summary>
+    public int? RecallIntervalWeeks { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

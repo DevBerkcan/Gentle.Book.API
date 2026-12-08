@@ -957,11 +957,31 @@ namespace GentleBook.Api.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
 
+                    b.Property<DateTime?>("LastRecallSentAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("LastVisit")
                         .HasColumnType("datetime2");
 
                     b.Property<int>("LoyaltyPoints")
                         .HasColumnType("int");
+
+                    b.Property<DateTime?>("MarketingConsentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("MarketingConsentRequestedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MarketingConsentSource")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("MarketingOptOutAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("MarketingToken")
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
 
                     b.Property<DateTime?>("MergedAt")
                         .HasColumnType("datetime2");
@@ -999,6 +1019,10 @@ namespace GentleBook.Api.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("EmployeeId");
+
+                    b.HasIndex("MarketingToken")
+                        .IsUnique()
+                        .HasFilter("[MarketingToken] IS NOT NULL");
 
                     b.HasIndex("PassToken")
                         .IsUnique()
@@ -2433,6 +2457,9 @@ namespace GentleBook.Api.Migrations
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
 
+                    b.Property<int?>("RecallIntervalWeeks")
+                        .HasColumnType("int");
+
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
 
@@ -3301,6 +3328,15 @@ namespace GentleBook.Api.Migrations
 
                     b.Property<string>("PrivacyUrl")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<int>("RecallDefaultWeeks")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(6);
+
+                    b.Property<string>("RecallEmailText")
+                        .HasMaxLength(2000)
+                        .HasColumnType("nvarchar(2000)");
 
                     b.Property<bool>("ReferralEnabled")
                         .HasColumnType("bit");

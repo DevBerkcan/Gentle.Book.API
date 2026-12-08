@@ -124,10 +124,11 @@ public class EmailService
             _logger.LogInformation("Confirmation email sent to {Email}", booking.Customer.Email);
 
             var (adminEmail1, adminName1) = await GetTenantAdminEmailAsync(booking.TenantId);
+            var (status1, isNew1) = await CustomerStatusLabelAsync(booking);
             await SendInternalNotificationAsync(
-                $"Neue Buchung: {booking.Customer.FullName} – {booking.Service.Name} am {booking.BookingDate:dd.MM.yyyy}",
-                GetInternalBookingNotificationHtml(booking, booking.Customer, booking.Service, tenantName1, tenantLogo1, primaryColor1),
-                GetInternalBookingNotificationText(booking, booking.Customer, booking.Service),
+                $"{(isNew1 ? "Neukunde · " : "")}Neue Buchung: {booking.Customer.FullName} – {booking.Service.Name} am {booking.BookingDate:dd.MM.yyyy}",
+                GetInternalBookingNotificationHtml(booking, booking.Customer, booking.Service, tenantName1, tenantLogo1, primaryColor1, status1),
+                GetInternalBookingNotificationText(booking, booking.Customer, booking.Service, status1),
                 adminEmail1, adminName1
             );
         }
@@ -192,10 +193,11 @@ public class EmailService
             _logger.LogInformation("Confirmation receipt sent to {Email}", customer.Email);
 
             var (adminEmail2, adminName2) = await GetTenantAdminEmailAsync(booking.TenantId);
+            var (status2, isNew2) = await CustomerStatusLabelAsync(booking);
             await SendInternalNotificationAsync(
-                $"Buchung bestätigt: {customer.FullName} – {service.Name} am {booking.BookingDate:dd.MM.yyyy}",
-                GetInternalBookingNotificationHtml(booking, customer, service, tenantName2, tenantLogo2, primaryColor2),
-                GetInternalBookingNotificationText(booking, customer, service),
+                $"{(isNew2 ? "Neukunde · " : "")}Buchung bestätigt: {customer.FullName} – {service.Name} am {booking.BookingDate:dd.MM.yyyy}",
+                GetInternalBookingNotificationHtml(booking, customer, service, tenantName2, tenantLogo2, primaryColor2, status2),
+                GetInternalBookingNotificationText(booking, customer, service, status2),
                 adminEmail2, adminName2
             );
         }
@@ -932,6 +934,169 @@ Dein Abonnement verwalten: {subscriptionUrl}"
 
     #region Internal Notifications
 
+    // ── Erinnerungs-E-Mails: Double-Opt-In + "Zeit für Ihren nächsten Termin" ──────────────
+
+    private string EmailPreferencesUrl(string token, string action) =>
+        $"{FrontendUrl.TrimEnd('/')}/email-preferences?action={action}&token={Uri.EscapeDataString(token)}";
+
+    /// <summary>Double opt-in mail after the customer ticked "Erinnerungen per E-Mail" at booking.</summary>
+    public async Task<bool> SendMarketingConsentConfirmationAsync(Guid customerId)
+    {
+        var customer = await _context.Customers.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == customerId);
+        if (customer == null || string.IsNullOrWhiteSpace(customer.Email) || customer.MarketingToken == null
+            || customer.MarketingConsentAt != null || customer.MarketingConsentRequestedAt == null)
+            return false;
+
+        var settings = await _context.TenantSettings.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == customer.TenantId);
+        var tenant = await _context.Tenants.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(t => t.Id == customer.TenantId);
+        var tenantName = settings?.CompanyName ?? tenant?.Name ?? "Ihr Studio";
+        var primaryColor = settings?.PrimaryColor ?? "#6355E4";
+        var confirmUrl = EmailPreferencesUrl(customer.MarketingToken, "confirm");
+        var enc = (string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+
+        var content = $@"
+            <div class='greeting'>Hallo {enc(customer.FirstName)},</div>
+            <p style='color: var(--text-secondary); margin-bottom: 24px;'>
+                Sie haben bei Ihrer Buchung angegeben, dass {enc(tenantName)} Sie per E-Mail an Ihren nächsten Termin erinnern darf
+                (z. B. wenn Ihre letzte Behandlung einige Wochen zurückliegt). Bitte bestätigen Sie das mit einem Klick:
+            </p>
+            <div class='cancel-section'>
+                <a href='{confirmUrl}' style='display: inline-block; background: linear-gradient(135deg, {primaryColor} 0%, {DarkenHex(primaryColor)} 100%); color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 40px; font-weight: 600; font-size: 16px;'>
+                    Ja, Erinnerungen erhalten
+                </a>
+            </div>
+            <p style='color: var(--text-secondary); font-size: 13px; margin-top: 24px;'>
+                Wenn Sie das nicht möchten, ignorieren Sie diese E-Mail einfach – dann erhalten Sie keine Erinnerungen.
+                Ihre Einwilligung können Sie jederzeit über den Abmeldelink in jeder Erinnerung widerrufen.
+            </p>";
+
+        return await SendCustomerMailAsync(customer, customer.TenantId, EmailType.MarketingConsentConfirmation,
+            $"Bitte bestätigen: Terminerinnerungen von {tenantName}",
+            GetBaseEmailTemplate("Erinnerungen bestätigen", content, tenantName, GetAbsoluteLogoUrl(settings?.LogoUrl), primaryColor),
+            $"Hallo {customer.FirstName},\n\nbitte bestätigen Sie, dass {tenantName} Sie per E-Mail an Ihren nächsten Termin erinnern darf:\n{confirmUrl}\n\nWenn Sie das nicht möchten, ignorieren Sie diese E-Mail.",
+            unsubscribeUrl: null);
+    }
+
+    /// <summary>"Zeit für Ihren nächsten Termin" — only to customers with confirmed consent.</summary>
+    public async Task<bool> SendRecallEmailAsync(Guid customerId)
+    {
+        var customer = await _context.Customers.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == customerId);
+        if (customer == null || !CustomerMarketingRules.IsMailable(customer)) return false;
+        customer.MarketingToken ??= CustomerMarketingRules.NewToken();
+
+        var settings = await _context.TenantSettings.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == customer.TenantId);
+        var tenant = await _context.Tenants.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(t => t.Id == customer.TenantId);
+        if (tenant == null) return false;
+        var tenantName = settings?.CompanyName ?? tenant.Name;
+        var primaryColor = settings?.PrimaryColor ?? "#6355E4";
+
+        var last = await _context.Bookings.IgnoreQueryFilters()
+            .Where(b => b.CustomerId == customer.Id && b.Status == BookingStatus.Completed)
+            .OrderByDescending(b => b.BookingDate).ThenByDescending(b => b.StartTime)
+            .Select(b => new { b.BookingDate, ServiceName = b.Service.Name, Weeks = b.Service.RecallIntervalWeeks })
+            .FirstOrDefaultAsync();
+        var weeks = last?.Weeks is > 0 ? last.Weeks.Value : (settings?.RecallDefaultWeeks ?? 6);
+
+        var bookingUrl = $"{FrontendUrl.TrimEnd('/')}/booking/{tenant.Slug}";
+        var unsubscribeUrl = EmailPreferencesUrl(customer.MarketingToken, "unsubscribe");
+        var enc = (string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+        var personal = string.IsNullOrWhiteSpace(settings?.RecallEmailText) ? null : settings!.RecallEmailText!.Trim();
+
+        var intro = last != null
+            ? $"Ihr letzter Termin „{last.ServiceName}“ war am {last.BookingDate:dd.MM.yyyy}. Damit das Ergebnis lange schön bleibt, empfehlen wir etwa alle {weeks} Wochen einen Termin."
+            : "es ist schon eine Weile her – wir würden uns freuen, Sie bald wiederzusehen.";
+
+        var content = $@"
+            <div class='greeting'>Hallo {enc(customer.FirstName)},</div>
+            <p style='color: var(--text-secondary); margin-bottom: 16px;'>{enc(intro)}</p>
+            {(personal != null ? $"<p style='color: var(--text-secondary); margin-bottom: 16px; white-space: pre-line;'>{enc(personal)}</p>" : "")}
+            <div class='cancel-section'>
+                <a href='{bookingUrl}' style='display: inline-block; background: linear-gradient(135deg, {primaryColor} 0%, {DarkenHex(primaryColor)} 100%); color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 40px; font-weight: 600; font-size: 16px;'>
+                    Jetzt Termin buchen
+                </a>
+            </div>
+            <p style='color: #94a3b8; font-size: 12px; margin-top: 28px;'>
+                Sie erhalten diese E-Mail, weil Sie Terminerinnerungen von {enc(tenantName)} zugestimmt haben.
+                <a href='{unsubscribeUrl}' style='color: #94a3b8;'>Keine Erinnerungen mehr erhalten</a>
+            </p>";
+
+        var text = $"Hallo {customer.FirstName},\n\n{intro}\n{(personal != null ? "\n" + personal + "\n" : "")}\nJetzt Termin buchen: {bookingUrl}\n\n" +
+                   $"Sie erhalten diese E-Mail, weil Sie Terminerinnerungen von {tenantName} zugestimmt haben. Abmelden: {unsubscribeUrl}";
+
+        return await SendCustomerMailAsync(customer, customer.TenantId, EmailType.Recall,
+            $"Zeit für Ihren nächsten Termin bei {tenantName}?",
+            GetBaseEmailTemplate("Zeit für Ihren nächsten Termin?", content, tenantName, GetAbsoluteLogoUrl(settings?.LogoUrl), primaryColor),
+            text, unsubscribeUrl);
+    }
+
+    private async Task<bool> SendCustomerMailAsync(Customer customer, Guid tenantId, EmailType type, string subject, string html, string text, string? unsubscribeUrl)
+    {
+        var settings = await _context.TenantSettings.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == tenantId);
+        var senderName = settings?.CompanyName ?? "GentleBook";
+        var emailLog = new EmailLog
+        {
+            TenantId = tenantId,
+            EmailType = type,
+            RecipientEmail = customer.Email!,
+            Subject = subject,
+            Status = EmailStatus.Pending,
+            CreatedAt = DateTime.UtcNow,
+        };
+        var ok = false;
+        try
+        {
+            var message = new MimeMessage();
+            message.From.Add(new MailboxAddress(senderName, _emailOptions.SenderEmail));
+            message.To.Add(new MailboxAddress(customer.FullName, customer.Email!));
+            message.Subject = subject;
+            if (unsubscribeUrl != null) message.Headers.Add("List-Unsubscribe", $"<{unsubscribeUrl}>");
+            message.Body = new BodyBuilder { HtmlBody = html, TextBody = text }.ToMessageBody();
+
+            using var smtp = new SmtpClient();
+            await smtp.ConnectAsync(_emailOptions.SmtpServer, _emailOptions.SmtpPort, SecureSocketOptions.Auto);
+            await smtp.AuthenticateAsync(_emailOptions.SmtpUsername, _emailOptions.SmtpPassword);
+            await smtp.SendAsync(message);
+            await smtp.DisconnectAsync(true);
+
+            emailLog.Status = EmailStatus.Sent;
+            emailLog.SentAt = DateTime.UtcNow;
+            ok = true;
+        }
+        catch (Exception ex)
+        {
+            emailLog.Status = EmailStatus.Failed;
+            emailLog.ErrorMessage = ex.Message;
+            _logger.LogError(ex, "Failed to send {Type} email to customer {CustomerId}", type, customer.Id);
+        }
+        _context.EmailLogs.Add(emailLog);
+        await _context.SaveChangesAsync();
+        return ok;
+    }
+
+    /// <summary>"Neukunde" / "Bekannt, noch kein Besuch" / "Stammkunde – 4 Besuche, zuletzt 03.11.2026" for the admin notification.</summary>
+    private async Task<(string? label, bool isNew)> CustomerStatusLabelAsync(Booking booking)
+    {
+        try
+        {
+            var history = await CustomerMarketingRules.HistoryForBookingsAsync(_context,
+                new[] { (booking.Id, booking.CustomerId, booking.BookingDate, booking.StartTime, booking.CreatedAt) });
+            var h = history[booking.Id];
+            if (h.IsNewCustomer) return ("Neukunde – zum ersten Mal im System", true);
+            if (h.PreviousVisits == 0) return ("Bekannt, bisher noch kein abgeschlossener Besuch", false);
+            var last = await _context.Bookings
+                .Where(b => b.CustomerId == booking.CustomerId && b.Id != booking.Id && b.Status == BookingStatus.Completed)
+                .OrderByDescending(b => b.BookingDate)
+                .Select(b => (DateOnly?)b.BookingDate)
+                .FirstOrDefaultAsync();
+            return ($"Bestandskunde – {h.PreviousVisits} {(h.PreviousVisits == 1 ? "Besuch" : "Besuche")}{(last != null ? $", zuletzt {last:dd.MM.yyyy}" : "")}", false);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Could not determine customer status for booking {BookingId}", booking.Id);
+            return (null, false);
+        }
+    }
+
     private async Task<(string email, string name)> GetTenantAdminEmailAsync(Guid tenantId)
     {
         // 1. Try active TenantAdmin PlatformUser
@@ -987,7 +1152,7 @@ Dein Abonnement verwalten: {subscriptionUrl}"
         }
     }
 
-    private string GetInternalBookingNotificationHtml(Booking booking, Customer customer, Service service, string tenantName = "GentleBook", string? tenantLogoUrl = null, string primaryColor = "#6355E4")
+    private string GetInternalBookingNotificationHtml(Booking booking, Customer customer, Service service, string tenantName = "GentleBook", string? tenantLogoUrl = null, string primaryColor = "#6355E4", string? customerStatus = null)
     {
         return $@"<!DOCTYPE html>
 <html lang='de'>
@@ -1008,6 +1173,11 @@ Dein Abonnement verwalten: {subscriptionUrl}"
                     <td style='padding: 12px 15px; font-weight: bold; color: #64748b; width: 140px; border: 1px solid #e2e8f0; font-size: 14px;'>Kunde</td>
                     <td style='padding: 12px 15px; color: #1e293b; border: 1px solid #e2e8f0; font-size: 14px; font-weight: 600;'>{customer.FullName}</td>
                 </tr>
+                {(customerStatus != null ? $@"
+                <tr>
+                    <td style='padding: 12px 15px; font-weight: bold; color: #64748b; border: 1px solid #e2e8f0; font-size: 14px;'>Kundenstatus</td>
+                    <td style='padding: 12px 15px; color: #1e293b; border: 1px solid #e2e8f0; font-size: 14px; font-weight: 600;'>{System.Net.WebUtility.HtmlEncode(customerStatus)}</td>
+                </tr>" : "")}
                 <tr>
                     <td style='padding: 12px 15px; font-weight: bold; color: #64748b; border: 1px solid #e2e8f0; font-size: 14px;'>E-Mail</td>
                     <td style='padding: 12px 15px; color: #1e293b; border: 1px solid #e2e8f0; font-size: 14px;'>{customer.Email ?? "–"}</td>
@@ -1060,12 +1230,13 @@ Dein Abonnement verwalten: {subscriptionUrl}"
 </html>";
     }
 
-    private string GetInternalBookingNotificationText(Booking booking, Customer customer, Service service)
+    private string GetInternalBookingNotificationText(Booking booking, Customer customer, Service service, string? customerStatus = null)
     {
+        var statusLine = customerStatus != null ? Environment.NewLine + "Status:   " + customerStatus : "";
         return $@"
 GENTLEBOOK BUCHUNGSSYSTEM – NEUE BUCHUNG
 ------------------------------------------------
-Kunde:    {customer.FullName}
+Kunde:    {customer.FullName}{statusLine}
 E-Mail:   {customer.Email ?? "–"}
 Telefon:  {customer.Phone ?? "–"}
 

@@ -63,6 +63,7 @@ public class DataSubjectRequestService
             {
                 c.Id, c.FirstName, c.LastName, c.Email, c.Phone, c.Notes,
                 c.CreatedAt, c.LastVisit, c.TotalBookings, c.NoShowCount, c.ConsentGivenAt, c.LoyaltyPoints,
+                c.MarketingConsentAt, c.MarketingConsentSource, c.MarketingOptOutAt, c.LastRecallSentAt,
             })
             .ToListAsync();
 
