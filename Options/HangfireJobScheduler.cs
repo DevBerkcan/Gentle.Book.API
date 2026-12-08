@@ -70,6 +70,13 @@ namespace GentleBook.Api.Options
                 s => s.SendRemindersAsync(),
                 "0 */3 * * *");
 
+            // Daily 02:30 UTC — NiSV: delete protocols whose 10-year retention ended
+            // (§ 3 Abs. 2 Satz 4 NiSV, automatic deletion for electronic storage).
+            _recurringJobManager.AddOrUpdate<NisvRetentionService>(
+                "nisv-retention-cleanup",
+                s => s.DeleteExpiredProtocolsAsync(),
+                "30 2 * * *");
+
             // Daily 07:00 UTC — Agency only: team-report digest per TenantSettings.DigestFrequency
             // (Daily tenants every run, Weekly tenants only on Mondays).
             _recurringJobManager.AddOrUpdate<AdminDigestService>(

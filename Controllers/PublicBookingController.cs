@@ -1,6 +1,7 @@
 // Controllers/PublicBookingController.cs
 // Public, unauthenticated endpoints — tenant identified by slug.
 using GentleBook.Api.Data;
+using GentleBook.Api.Services;
 using GentleBook.Api.Data.Entities;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
@@ -193,6 +194,19 @@ public class PublicBookingController : ControllerBase
                 se.Employee.Specialty,
             })
             .ToListAsync();
+
+        // NiSV: only offer staff with a valid Fachkunde for this treatment (BookingService
+        // enforces the same rule server-side; this just keeps the picker honest).
+        var nisvTechnology = await _db.Services.AsNoTracking()
+            .Where(s => s.Id == serviceId && s.TenantId == tenantId)
+            .Select(s => s.NisvTechnology)
+            .FirstOrDefaultAsync();
+        if (nisvTechnology is { } technology && await NisvRules.IsEnabledAsync(_db, tenantId))
+        {
+            var today = DateOnly.FromDateTime(DateTime.UtcNow);
+            var qualified = await NisvRules.QualifiedEmployeeIdsAsync(_db, tenantId, technology, today);
+            employees = employees.Where(e => qualified.Contains(e.Id)).ToList();
+        }
 
         return Ok(employees);
     }

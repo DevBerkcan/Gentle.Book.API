@@ -71,6 +71,11 @@ public class ManualBookingService
                     $"Ihr Plan erlaubt maximal {planLimits.MaxBookingsPerMonth} Buchungen pro Monat. Bitte upgraden Sie Ihren Plan.");
         }
 
+        // NiSV: a NiSV treatment may only be booked with staff holding a valid Fachkunde.
+        var nisvError = await NisvRules.ValidateEmployeeForBookingAsync(_context, tenantId, service, dto.EmployeeId, bookingDate);
+        if (nisvError != null)
+            throw new InvalidOperationException(nisvError);
+
         // Check slot availability inside a serializable transaction to prevent race conditions
         // against concurrent public/manual bookings for the same slot (same pattern as
         // BookingService.CreateBookingAsync).

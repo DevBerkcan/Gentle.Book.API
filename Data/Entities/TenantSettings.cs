@@ -125,6 +125,11 @@ public class TenantSettings
     public string CustomDomainStatus { get; set; } = "None"; // "None" | "PendingVerification" | "Verified" | "Failed"
     public DateTime? CustomDomainRequestedAt { get; set; }
 
+    // NiSV-Modul (Configuration/NisvGate.cs): Beauty + Pro/Agency, switched on by the studio
+    // admin or a SuperAdmin. Turning it off keeps every protocol (10-year retention).
+    public bool NisvEnabled { get; set; } = false;
+    public DateTime? NisvEnabledAt { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

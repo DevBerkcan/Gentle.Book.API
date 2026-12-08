@@ -83,6 +83,11 @@ public class GentleBookDbContext : DbContext
     public DbSet<LinkPageDesignVersion> LinkPageDesignVersions { get; set; }
     public DbSet<TreatmentPackage> TreatmentPackages { get; set; }
     public DbSet<Referral> Referrals { get; set; }
+    public DbSet<NisvQualification> NisvQualifications { get; set; }
+    public DbSet<NisvDevice> NisvDevices { get; set; }
+    public DbSet<NisvDeviceLogEntry> NisvDeviceLogEntries { get; set; }
+    public DbSet<NisvConsultation> NisvConsultations { get; set; }
+    public DbSet<NisvTreatmentRecord> NisvTreatmentRecords { get; set; }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
     {
@@ -137,6 +142,11 @@ public class GentleBookDbContext : DbContext
         modelBuilder.Entity<LinkPageDesignVersion>().HasQueryFilter(v => CurrentTenantId == null || v.TenantId == CurrentTenantId);
         modelBuilder.Entity<TreatmentPackage>().HasQueryFilter(p => CurrentTenantId == null || p.TenantId == CurrentTenantId);
         modelBuilder.Entity<Referral>().HasQueryFilter(r => CurrentTenantId == null || r.TenantId == CurrentTenantId);
+        modelBuilder.Entity<NisvQualification>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<NisvDevice>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<NisvDeviceLogEntry>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<NisvConsultation>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<NisvTreatmentRecord>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
 
         modelBuilder.Entity<BrandImportJob>(entity =>
         {
@@ -635,6 +645,90 @@ public class GentleBookDbContext : DbContext
             entity.HasOne(e => e.Tenant).WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne(e => e.Customer).WithMany().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Restrict);
             entity.HasOne(e => e.Service).WithMany().HasForeignKey(e => e.ServiceId).OnDelete(DeleteBehavior.Restrict);
+        });
+
+        // ── NiSV-Modul ────────────────────────────────────────
+        // See Data/Entities/Nisv.cs: Employee/Service/Booking/Device references on protocols are
+        // plain columns without FK on purpose (10-year retention outlives those rows). Tenant FKs
+        // are NoAction where the parent already cascades from Tenant (SQL Server "multiple
+        // cascade paths"); every tenant purge/delete removes NiSV rows explicitly first.
+        modelBuilder.Entity<Service>().Property(e => e.NisvTechnology).HasConversion<string>().HasMaxLength(30);
+
+        modelBuilder.Entity<NisvQualification>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Technology).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.CertificationBody).HasMaxLength(200);
+            entity.Property(e => e.CertificateNumber).HasMaxLength(100);
+            entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.HasIndex(e => new { e.TenantId, e.EmployeeId });
+            entity.HasOne(e => e.Employee).WithMany().HasForeignKey(e => e.EmployeeId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<NisvDevice>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Technology).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Manufacturer).HasMaxLength(200);
+            entity.Property(e => e.Model).HasMaxLength(200);
+            entity.Property(e => e.SerialNumber).HasMaxLength(100);
+            entity.Property(e => e.Location).HasMaxLength(200);
+            entity.Property(e => e.AuthorityName).HasMaxLength(200);
+            entity.HasIndex(e => e.TenantId);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<NisvDeviceLogEntry>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Type).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.Description).IsRequired().HasMaxLength(2000);
+            entity.Property(e => e.PerformedBy).HasMaxLength(200);
+            entity.Property(e => e.EmployeeName).HasMaxLength(200);
+            entity.HasIndex(e => new { e.TenantId, e.DeviceId });
+            entity.HasOne(e => e.Device).WithMany(d => d.LogEntries).HasForeignKey(e => e.DeviceId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<NisvConsultation>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Technology).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.CustomerName).IsRequired().HasMaxLength(250);
+            entity.Property(e => e.ServiceName).HasMaxLength(200);
+            entity.Property(e => e.ConsultantName).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.TreatmentPlan).IsRequired().HasMaxLength(4000);
+            entity.Property(e => e.MedicalClarificationNote).HasMaxLength(2000);
+            entity.Property(e => e.ContraindicationNotes).HasMaxLength(4000);
+            entity.Property(e => e.Notes).HasMaxLength(4000);
+            entity.Property(e => e.ConsentSignerName).IsRequired().HasMaxLength(250);
+            entity.Property(e => e.VoidReason).HasMaxLength(500);
+            entity.HasIndex(e => new { e.TenantId, e.CustomerId });
+            entity.HasIndex(e => e.DeleteAfter);
+            entity.HasOne(e => e.Customer).WithMany().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        modelBuilder.Entity<NisvTreatmentRecord>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Technology).HasConversion<string>().HasMaxLength(30);
+            entity.Property(e => e.CustomerName).IsRequired().HasMaxLength(250);
+            entity.Property(e => e.ServiceName).HasMaxLength(200);
+            entity.Property(e => e.OperatorName).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.DeviceName).HasMaxLength(200);
+            entity.Property(e => e.BodyArea).HasMaxLength(200);
+            entity.Property(e => e.SkinType).HasMaxLength(100);
+            entity.Property(e => e.Parameters).HasMaxLength(2000);
+            entity.Property(e => e.SkinReaction).HasMaxLength(2000);
+            entity.Property(e => e.Notes).HasMaxLength(4000);
+            entity.Property(e => e.VoidReason).HasMaxLength(500);
+            entity.HasIndex(e => new { e.TenantId, e.CustomerId });
+            entity.HasIndex(e => e.DeleteAfter);
+            entity.HasOne(e => e.Customer).WithMany().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Restrict);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
         });
 
         // ── Studio-Pass + Freunde machen Freude ───────────────

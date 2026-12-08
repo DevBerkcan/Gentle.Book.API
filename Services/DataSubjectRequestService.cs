@@ -80,6 +80,44 @@ public class DataSubjectRequestService
             .Where(n => n.TenantId == tenantId)
             .ToListAsync();
 
+        // NiSV documentation — the studio must keep it 10 years, so it has to be in the export
+        // it takes away before a tenant purge.
+        var nisv = new
+        {
+            Qualifications = await _db.NisvQualifications.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.TenantId == tenantId)
+                .Select(x => new { x.Id, x.EmployeeId, Technology = x.Technology.ToString(), x.CertifiedOn, x.ValidUntil, x.CertificationBody, x.CertificateNumber, x.Notes })
+                .ToListAsync(),
+            Devices = await _db.NisvDevices.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.TenantId == tenantId)
+                .Select(x => new
+                {
+                    x.Id, Technology = x.Technology.ToString(), x.Name, x.Manufacturer, x.Model, x.SerialNumber, x.Location,
+                    x.InstalledOn, x.ReportedToAuthorityOn, x.AuthorityName, x.DecommissionedOn,
+                    Log = x.LogEntries.Select(l => new { l.Id, Type = l.Type.ToString(), l.OccurredOn, l.Description, l.PerformedBy, l.EmployeeName, l.CreatedAt }),
+                })
+                .ToListAsync(),
+            Consultations = await _db.NisvConsultations.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.TenantId == tenantId)
+                .Select(x => new
+                {
+                    x.Id, x.CustomerId, Technology = x.Technology.ToString(), x.CustomerName, x.CustomerBirthDate, x.ServiceName,
+                    x.ConsultantName, x.ConsultedAt, x.ExplainedProcedure, x.ExplainedRisks, x.ExplainedAlternatives, x.TreatmentPlan,
+                    x.MedicalClarificationAdvised, x.MedicalClarificationNote, x.ContraindicationNotes, x.Notes,
+                    x.ConsentGiven, x.ConsentSignerName, x.SignatureDataUrl, x.DeleteAfter, x.VoidedAt, x.VoidReason,
+                })
+                .ToListAsync(),
+            TreatmentRecords = await _db.NisvTreatmentRecords.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.TenantId == tenantId)
+                .Select(x => new
+                {
+                    x.Id, x.CustomerId, Technology = x.Technology.ToString(), x.CustomerName, x.ServiceName, x.OperatorName, x.DeviceName,
+                    x.TreatedAt, x.BodyArea, x.SkinType, x.Parameters, x.DeviceCheckDone, x.ContraindicationsChecked, x.TestPatch,
+                    x.SkinReaction, x.Notes, x.DeleteAfter, x.VoidedAt, x.VoidReason,
+                })
+                .ToListAsync(),
+        };
+
         return new
         {
             ExportedAt = DateTime.UtcNow,
@@ -97,6 +135,7 @@ public class DataSubjectRequestService
             Customers = customers,
             Bookings = bookings,
             EmployeeNotes = employeeNotes,
+            Nisv = nisv,
         };
     }
 
