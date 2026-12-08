@@ -1,4 +1,5 @@
 using System.Data;
+using GentleBook.Api.Configuration;
 using GentleBook.Api.Data;
 using GentleBook.Api.Data.Entities;
 using GentleBook.Api.DTOs;
@@ -222,6 +223,7 @@ public class BookingService
             await StudioPassRules.TryRecordReferralAsync(_context, tenantId, dto.ReferralCode, customer, booking);
 
         var sendMarketingConfirmation = dto.MarketingConsent
+            && await RecallGate.IsAllowedAsync(_context, tenantId)
             && CustomerMarketingRules.RequestOnlineConsent(customer, DateTime.UtcNow);
 
         await _context.SaveChangesAsync();

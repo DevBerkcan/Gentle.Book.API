@@ -982,6 +982,8 @@ Dein Abonnement verwalten: {subscriptionUrl}"
     {
         var customer = await _context.Customers.IgnoreQueryFilters().FirstOrDefaultAsync(c => c.Id == customerId);
         if (customer == null || !CustomerMarketingRules.IsMailable(customer)) return false;
+        // Plan may have been downgraded between queueing and sending.
+        if (!await RecallGate.IsAllowedAsync(_context, customer.TenantId)) return false;
         customer.MarketingToken ??= CustomerMarketingRules.NewToken();
 
         var settings = await _context.TenantSettings.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == customer.TenantId);

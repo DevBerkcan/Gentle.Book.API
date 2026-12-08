@@ -75,6 +75,7 @@ public class CustomerService
             .Where(s => s.TenantId == tenantIdForRecall).Select(s => (int?)s.RecallDefaultWeeks).FirstOrDefaultAsync() ?? 6;
         var berlin = TimeZoneInfo.ConvertTimeFromUtc(DateTime.UtcNow, TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin"));
         var todayLocal = DateOnly.FromDateTime(berlin);
+        var remindersAllowed = tenantIdForRecall is { } tid && await GentleBook.Api.Configuration.RecallGate.IsAllowedAsync(_context, tid);
         var nowLocal = TimeOnly.FromDateTime(berlin);
 
         var customers = pageCustomers.Select(c =>
@@ -101,8 +102,8 @@ public class CustomerService
                 c.LoyaltyPoints,
                 c.Bookings.Count(b => b.Status == BookingStatus.Completed),
                 CustomerMarketingRules.ConsentState(c),
-                recall.Status,
-                recall.DueOn?.ToString("yyyy-MM-dd")
+                remindersAllowed ? recall.Status : null,
+                remindersAllowed ? recall.DueOn?.ToString("yyyy-MM-dd") : null
             );
         }).ToList();
 
