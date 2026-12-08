@@ -18,7 +18,7 @@ public class CustomerCareTests
 {
     private sealed record Studio(string DbName, Tenant Tenant, Service Service, Customer Customer);
 
-    private static Studio Seed(int? serviceWeeks = null, int defaultWeeks = 6)
+    private static Studio Seed(int? serviceWeeks = null, int defaultWeeks = 6, SubscriptionPlan? plan = null)
     {
         var dbName = Guid.NewGuid().ToString();
         using var db = TestDbContextFactory.Create(dbName);
@@ -30,6 +30,7 @@ public class CustomerCareTests
         var service = new Service { TenantId = tenant.Id, CategoryId = category.Id, Name = "Hydrafacial", DurationMinutes = 60, Price = 120m, IsActive = true, RecallIntervalWeeks = serviceWeeks };
         var customer = new Customer { TenantId = tenant.Id, FirstName = "Lena", LastName = "Kunde", Email = $"lena-{Guid.NewGuid():N}@example.de", CreatedAt = DateTime.UtcNow.AddYears(-1) };
         db.AddRange(service, customer);
+        if (plan is { } p) db.Subscriptions.Add(new Subscription { TenantId = tenant.Id, Plan = p, Status = SubscriptionStatus.Active });
         db.SaveChanges();
         return new Studio(dbName, tenant, service, customer);
     }
@@ -312,5 +313,35 @@ public class CustomerCareTests
         var c = await db.Customers.AsNoTracking().FirstAsync(x => x.Id == s.Customer.Id);
         Assert.Null(c.MarketingConsentAt);
         Assert.Null(c.MarketingToken);
+    }
+
+    // ── Plan: "Kunden erinnern" erst ab Pro ───────────────────────
+
+    [Theory]
+    [InlineData(SubscriptionPlan.Starter, false)]
+    [InlineData(SubscriptionPlan.Trial, true)]
+    [InlineData(SubscriptionPlan.Professional, true)]
+    [InlineData(SubscriptionPlan.Agency, true)]
+    public void RecallGate_ProAgencyAndTrialOnly(SubscriptionPlan plan, bool allowed) =>
+        Assert.Equal(allowed, GentleBook.Api.Configuration.RecallGate.IsAllowed(plan));
+
+    [Fact]
+    public async Task Starter_RecallEndpointsReturn402_ButKundenakteStillWorks()
+    {
+        var s = Seed(plan: SubscriptionPlan.Starter);
+        using var db = Db(s);
+        var (controller, jobs) = Controller(db, s.Tenant.Id);
+
+        Assert.Equal(402, ((ObjectResult)await controller.GetRecallList(null, null)).StatusCode);
+        Assert.Equal(402, ((ObjectResult)await controller.SendRecall(new CustomerCareController.SendRecallDto(new() { s.Customer.Id }))).StatusCode);
+        Assert.Equal(402, ((ObjectResult)await controller.GetRecallSettings()).StatusCode);
+        Assert.Equal(402, ((ObjectResult)await controller.SetMarketingConsent(s.Customer.Id, new CustomerCareController.SetMarketingConsentDto(true))).StatusCode);
+        Assert.Empty(jobs.CreatedJobs);
+
+        var record = await controller.GetRecord(s.Customer.Id);
+        Assert.IsType<OkObjectResult>(record);
+        Assert.Equal(false, Prop(((OkObjectResult)record).Value!, "remindersAvailable"));
+        var booking = AddBooking(db, s, Today.AddDays(-1), BookingStatus.Completed);
+        Assert.IsType<OkObjectResult>(await controller.UpdateTreatmentNote(s.Customer.Id, booking.Id, new CustomerCareController.UpdateTreatmentNoteDto("Notiz")));
     }
 }

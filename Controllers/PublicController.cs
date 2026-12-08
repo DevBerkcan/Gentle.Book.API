@@ -140,6 +140,8 @@ public class PublicController : ControllerBase
                 // hasn't set its own, so the frontend falls back to GentleBook's generic pages.
                 PrivacyUrl = tenant.Settings?.PrivacyUrl,
                 ImprintUrl = tenant.Settings?.ImprintUrl,
+                // Show the optional "Terminerinnerungen per E-Mail" checkbox (RecallGate: Pro/Agency/Trial).
+                RemindersOptIn = Configuration.RecallGate.IsAllowed(tenant.Subscription?.Plan ?? Data.Entities.SubscriptionPlan.Trial),
             });
         }
         catch (Exception ex)

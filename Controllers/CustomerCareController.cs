@@ -1,3 +1,4 @@
+using GentleBook.Api.Configuration;
 using GentleBook.Api.Data;
 using GentleBook.Api.Data.Entities;
 using GentleBook.Api.Services;
@@ -43,6 +44,23 @@ public class CustomerCareController : ControllerBase
         return IsAnyAdmin ? (tenantId, null) : (tenantId, Forbid());
     }
 
+    /// <summary>Admin + plan check for everything belonging to "Kunden erinnern" (RecallGate).</summary>
+    private async Task<(Guid tenantId, IActionResult? deny)> RequireRecallAsync()
+    {
+        var (tenantId, deny) = RequireAdmin();
+        if (deny != null) return (tenantId, deny);
+        var plan = await RecallGate.GetPlanAsync(_db, tenantId);
+        if (RecallGate.IsAllowed(plan)) return (tenantId, null);
+        return (tenantId, StatusCode(402, new
+        {
+            message = RecallGate.UpgradeMessage,
+            feature = RecallGate.FeatureKey,
+            upgrade = true,
+            currentPlan = PlanLimits.Get(plan).DisplayName,
+            requiredPlan = PlanLimits.Get(SubscriptionPlan.Professional).DisplayName,
+        }));
+    }
+
     private (DateOnly today, TimeOnly now) StudioNow()
     {
         var tz = TimeZoneInfo.FindSystemTimeZoneById("Europe/Berlin");
@@ -81,6 +99,7 @@ public class CustomerCareController : ControllerBase
         {
             customerId = customer.Id,
             completedVisits = bookings.Count(b => b.Status == BookingStatus.Completed),
+            remindersAvailable = await RecallGate.IsAllowedAsync(_db, tenantId),
             marketing = new
             {
                 state = CustomerMarketingRules.ConsentState(customer),
@@ -132,7 +151,7 @@ public class CustomerCareController : ControllerBase
     [HttpPut("customers/{id:guid}/marketing-consent")]
     public async Task<IActionResult> SetMarketingConsent(Guid id, [FromBody] SetMarketingConsentDto dto)
     {
-        var (tenantId, deny) = RequireAdmin();
+        var (tenantId, deny) = await RequireRecallAsync();
         if (deny != null) return deny;
 
         var customer = await _db.Customers.FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId && c.MergedIntoCustomerId == null);
@@ -183,7 +202,7 @@ public class CustomerCareController : ControllerBase
     public async Task<IActionResult> GetRecallList([FromQuery] string? filter, [FromQuery] string? search,
         [FromQuery] bool onlyWithConsent = false, [FromQuery] int page = 1, [FromQuery] int pageSize = 50)
     {
-        var (tenantId, deny) = RequireAdmin();
+        var (tenantId, deny) = await RequireRecallAsync();
         if (deny != null) return deny;
         page = Math.Max(1, page);
         pageSize = Math.Clamp(pageSize, 1, 200);
@@ -258,7 +277,7 @@ public class CustomerCareController : ControllerBase
     [HttpPost("recall/send")]
     public async Task<IActionResult> SendRecall([FromBody] SendRecallDto dto)
     {
-        var (tenantId, deny) = RequireAdmin();
+        var (tenantId, deny) = await RequireRecallAsync();
         if (deny != null) return deny;
 
         var ids = (dto.CustomerIds ?? new()).Distinct().ToList();
@@ -296,7 +315,7 @@ public class CustomerCareController : ControllerBase
     [HttpGet("recall/settings")]
     public async Task<IActionResult> GetRecallSettings()
     {
-        var (tenantId, deny) = RequireAdmin();
+        var (tenantId, deny) = await RequireRecallAsync();
         if (deny != null) return deny;
 
         var settings = await _db.TenantSettings.AsNoTracking().FirstOrDefaultAsync(s => s.TenantId == tenantId);
@@ -318,7 +337,7 @@ public class CustomerCareController : ControllerBase
     [HttpPut("recall/settings")]
     public async Task<IActionResult> UpdateRecallSettings([FromBody] UpdateRecallSettingsDto dto)
     {
-        var (tenantId, deny) = RequireAdmin();
+        var (tenantId, deny) = await RequireRecallAsync();
         if (deny != null) return deny;
         if (dto.DefaultWeeks < CustomerMarketingRules.MinIntervalWeeks || dto.DefaultWeeks > CustomerMarketingRules.MaxIntervalWeeks)
             return BadRequest(new { message = $"Der Rhythmus muss zwischen {CustomerMarketingRules.MinIntervalWeeks} und {CustomerMarketingRules.MaxIntervalWeeks} Wochen liegen." });
@@ -339,7 +358,7 @@ public class CustomerCareController : ControllerBase
     [HttpPut("recall/services/{id:guid}")]
     public async Task<IActionResult> SetServiceInterval(Guid id, [FromBody] SetServiceIntervalDto dto)
     {
-        var (tenantId, deny) = RequireAdmin();
+        var (tenantId, deny) = await RequireRecallAsync();
         if (deny != null) return deny;
         if (dto.Weeks is { } w && (w < CustomerMarketingRules.MinIntervalWeeks || w > CustomerMarketingRules.MaxIntervalWeeks))
             return BadRequest(new { message = $"Der Rhythmus muss zwischen {CustomerMarketingRules.MinIntervalWeeks} und {CustomerMarketingRules.MaxIntervalWeeks} Wochen liegen." });
