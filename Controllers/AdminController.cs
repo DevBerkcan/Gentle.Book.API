@@ -334,7 +334,7 @@ public class AdminController : ControllerBase
 
         foreach (var b in bookings)
         {
-            var servicePrice = b.Service?.Price ?? 0;
+            var servicePrice = b.PriceOverride ?? b.Service?.Price ?? 0;
             var price = servicePrice.ToString("F2", System.Globalization.CultureInfo.InvariantCulture);
             var voucherDiscount = b.VoucherDiscountAmount.HasValue
                 ? b.VoucherDiscountAmount.Value.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)

@@ -28,6 +28,12 @@ public class Booking
     public string? CustomerNotes { get; set; }
     public string? AdminNotes { get; set; }
 
+    /// <summary>Friseur: hair length chosen at booking ("Short" | "Medium" | "Long"); null otherwise.</summary>
+    public string? HairLength { get; set; }
+    /// <summary>The price actually charged for this booking when it differs from Service.Price
+    /// (e.g. long hair). Revenue and price displays use PriceOverride ?? Service.Price.</summary>
+    public decimal? PriceOverride { get; set; }
+
     /// <summary>
     /// The name as actually typed on THIS booking's form — snapshotted because CustomerId can
     /// resolve to an existing Customer matched by email/phone whose stored name may differ (a

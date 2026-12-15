@@ -47,7 +47,8 @@ public class AvailabilityService
         DateOnly date,
         Guid? employeeId = null,
         string? waitlistToken = null,
-        string? tenantSlug = null)
+        string? tenantSlug = null,
+        string? hairLength = null)
     {
         var tenantId = await ResolveTenantIdAsync(tenantSlug);
         if (!tenantId.HasValue)
@@ -60,6 +61,11 @@ public class AvailabilityService
         {
             throw new ArgumentException("Service not found or inactive", nameof(serviceId));
         }
+
+        // Friseur: long hair takes longer — slots must fit the duration of the chosen length.
+        var durationMinutes = service.HairLengthPricing && await HairLengthRules.IsAvailableAsync(_context, tenantId.Value)
+            ? HairLengthRules.Resolve(service, hairLength).DurationMinutes
+            : service.DurationMinutes;
 
         // 2. Öffnungszeiten für den Wochentag abrufen
         var dayOfWeek = date.DayOfWeek;
@@ -74,7 +80,7 @@ public class AvailabilityService
             return new AvailabilityResponseDto(
                 date.ToString("yyyy-MM-dd"),
                 serviceId,
-                service.DurationMinutes,
+                durationMinutes,
                 new List<TimeSlotDto>(),
                 noHoursMsg
             );
@@ -88,7 +94,7 @@ public class AvailabilityService
         var timeSlots = GenerateTimeSlots(
             businessHours.OpenTime,
             businessHours.CloseTime,
-            service.DurationMinutes,
+            durationMinutes,
             intervalMinutes,
             businessHours.BreakStartTime,
             businessHours.BreakEndTime
@@ -99,7 +105,7 @@ public class AvailabilityService
             timeSlots,
             date,
             employeeId,
-            service.DurationMinutes,
+            durationMinutes,
             tenantId.Value
         );
         availableSlots = await ApplyWaitlistReservationsAsync(
@@ -115,7 +121,7 @@ public class AvailabilityService
         return new AvailabilityResponseDto(
             date.ToString("yyyy-MM-dd"),
             serviceId,
-            service.DurationMinutes,
+            durationMinutes,
             availableSlots,
             message
         );

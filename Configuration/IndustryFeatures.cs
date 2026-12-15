@@ -15,6 +15,7 @@ public static class IndustryFeatures
     public const string Dictation = "dictation";
     public const string IntakeForms = "intake_forms";
     public const string ColorRecords = "color_records";
+    public const string HairLengthPricing = "hair_length_pricing";
 
     public sealed record Feature(
         string Key,
@@ -45,6 +46,10 @@ public static class IndustryFeatures
             "Farbrezepturen pro Kundin: Technik, Marke, Nuancen mit Mengen, Oxidant, Mischverhältnis, Einwirkzeit, Ergebnis – mit „Letzte Rezeptur übernehmen“.",
             new[] { IndustryType.Hairdresser }, "Pro, Agency, Testphase",
             p => p is SubscriptionPlan.Trial or SubscriptionPlan.Professional or SubscriptionPlan.Agency, HasSwitch: false),
+        new Feature(HairLengthPricing, "Preis & Dauer nach Haarlänge",
+            "Pro Leistung Preis und Dauer für kurze, mittellange und lange Haare; Kundinnen wählen ihre Haarlänge bei der Online-Buchung.",
+            new[] { IndustryType.Hairdresser }, "alle Tarife",
+            _ => true, HasSwitch: false),
     };
 
     public static Feature? Get(string key) => All.FirstOrDefault(f => f.Key == key);

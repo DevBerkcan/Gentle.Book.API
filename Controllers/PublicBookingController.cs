@@ -264,7 +264,7 @@ public class PublicBookingController : ControllerBase
                 b.StartTime,
                 b.EndTime,
                 Service = b.Service.Name,
-                ServicePrice = b.Service.Price,
+                ServicePrice = b.PriceOverride ?? b.Service.Price,
                 ServiceCurrency = b.Service.Currency,
                 Employee = b.Employee != null ? b.Employee.Name : null,
                 Customer = new { b.Customer.FirstName, b.Customer.LastName, b.Customer.Email, b.Customer.Phone },

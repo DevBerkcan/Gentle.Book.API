@@ -168,7 +168,7 @@ public class WaitlistController : ControllerBase
         var bookingIds = entries.Where(e => e.Status == WaitlistStatus.Booked && e.BookingId != null).Select(e => e.BookingId!.Value).ToList();
         var refilledBookings = await _db.Bookings
             .Where(b => bookingIds.Contains(b.Id) && b.Status != BookingStatus.Cancelled)
-            .Select(b => new { b.Id, b.Service.Price, b.Service.Currency })
+            .Select(b => new { b.Id, Price = b.PriceOverride ?? b.Service.Price, b.Service.Currency })
             .ToListAsync();
         var refilledIds = refilledBookings.Select(b => b.Id).ToHashSet();
 

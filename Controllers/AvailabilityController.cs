@@ -31,7 +31,8 @@ public class AvailabilityController : ControllerBase
         [FromQuery] string date,
         [FromQuery] Guid? employeeId = null,
         [FromQuery] string? waitlistToken = null,
-        [FromQuery] string? tenantSlug = null)
+        [FromQuery] string? tenantSlug = null,
+        [FromQuery] string? hairLength = null)
     {
         if (!DateOnly.TryParse(date, out var bookingDate))
             return BadRequest(new { message = "Ungültiges Datumsformat" });
@@ -39,7 +40,7 @@ public class AvailabilityController : ControllerBase
         try
         {
             var availability = await _availabilityService.GetAvailableTimeSlotsAsync(
-                serviceId, bookingDate, employeeId, waitlistToken, tenantSlug);
+                serviceId, bookingDate, employeeId, waitlistToken, tenantSlug, hairLength);
             return Ok(availability);
         }
         catch (ArgumentException ex)

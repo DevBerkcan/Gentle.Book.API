@@ -502,11 +502,19 @@ namespace GentleBook.Api.Migrations
                     b.Property<TimeOnly>("EndTime")
                         .HasColumnType("time");
 
+                    b.Property<string>("HairLength")
+                        .HasMaxLength(10)
+                        .HasColumnType("nvarchar(10)");
+
                     b.Property<DateTime?>("IntakeFormReminderSentAt")
                         .HasColumnType("datetime2");
 
                     b.Property<Guid?>("LocationId")
                         .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("PriceOverride")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
 
                     b.Property<string>("RedeemedVoucherCode")
                         .HasColumnType("nvarchar(max)");
@@ -2515,8 +2523,19 @@ namespace GentleBook.Api.Migrations
                     b.Property<int>("DisplayOrder")
                         .HasColumnType("int");
 
+                    b.Property<int?>("DurationLong")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("DurationMedium")
+                        .HasColumnType("int");
+
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
+
+                    b.Property<bool>("HairLengthPricing")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -2534,6 +2553,14 @@ namespace GentleBook.Api.Migrations
                         .HasColumnType("nvarchar(30)");
 
                     b.Property<decimal>("Price")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal?>("PriceLong")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal?>("PriceMedium")
                         .HasPrecision(10, 2)
                         .HasColumnType("decimal(10,2)");
 

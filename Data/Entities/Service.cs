@@ -19,6 +19,14 @@ public class Service
     public NisvTechnology? NisvTechnology { get; set; }
     /// <summary>Recommended weeks until the next appointment ("Rhythmus"); null = studio default (TenantSettings.RecallDefaultWeeks).</summary>
     public int? RecallIntervalWeeks { get; set; }
+
+    // ── Preis & Dauer nach Haarlänge (Friseur, HairLengthRules) ──
+    // "Kurz" = the normal Price/DurationMinutes. Medium/Long fall back to "Kurz" when not set.
+    public bool HairLengthPricing { get; set; }
+    public decimal? PriceMedium { get; set; }
+    public int? DurationMedium { get; set; }
+    public decimal? PriceLong { get; set; }
+    public int? DurationLong { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

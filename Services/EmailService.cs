@@ -1238,7 +1238,7 @@ Dein Abonnement verwalten: {subscriptionUrl}"
                 </tr>
                 <tr>
                     <td style='padding: 12px 15px; font-weight: bold; color: #64748b; border: 1px solid #e2e8f0; font-size: 14px;'>Preis</td>
-                    <td style='padding: 12px 15px; color: {primaryColor}; border: 1px solid #e2e8f0; font-size: 16px; font-weight: 700;'>{service.Price:0.00} CHF</td>
+                    <td style='padding: 12px 15px; color: {primaryColor}; border: 1px solid #e2e8f0; font-size: 16px; font-weight: 700;'>{(booking.PriceOverride ?? service.Price):0.00} CHF</td>
                 </tr>
                 <tr style='background-color: #f8f9fa;'>
                     <td style='padding: 12px 15px; font-weight: bold; color: #64748b; border: 1px solid #e2e8f0; font-size: 14px;'>Status</td>
@@ -1278,7 +1278,7 @@ Service:  {service.Name}
 Datum:    {booking.BookingDate:dd.MM.yyyy}
 Uhrzeit:  {booking.StartTime:HH:mm} – {booking.EndTime:HH:mm} Uhr
 Dauer:    {service.DurationMinutes} Minuten
-Preis:    {service.Price:0.00} CHF
+Preis:    {(booking.PriceOverride ?? service.Price):0.00} CHF
 Status:   Bestätigt
 {(!string.IsNullOrEmpty(booking.CustomerNotes) ? $"\nNotizen:  {booking.CustomerNotes}" : "")}
 ------------------------------------------------
@@ -1964,7 +1964,7 @@ Eingegangen: {DateTime.Now:dd.MM.yyyy HH:mm}";
                 </div>
                 <div class='detail-row'>
                     <span class='detail-label'>Preis</span>
-                    <span class='detail-value'><span class='price'>{booking.Service.Price:0.00} {currency}</span></span>
+                    <span class='detail-value'><span class='price'>{(booking.PriceOverride ?? booking.Service.Price):0.00} {currency}</span></span>
                 </div>
                 {(booking.VoucherDiscountAmount is { } voucherDiscountHtml && voucherDiscountHtml > 0 ? $@"
                 <div class='detail-row'>
@@ -1973,7 +1973,7 @@ Eingegangen: {DateTime.Now:dd.MM.yyyy HH:mm}";
                 </div>
                 <div class='detail-row'>
                     <span class='detail-label'>Vor Ort zu zahlen</span>
-                    <span class='detail-value'><span class='price'>{Math.Max(0, booking.Service.Price - voucherDiscountHtml):0.00} {currency}</span></span>
+                    <span class='detail-value'><span class='price'>{Math.Max(0, (booking.PriceOverride ?? booking.Service.Price) - voucherDiscountHtml):0.00} {currency}</span></span>
                 </div>" : "")}
             </div>
 
@@ -2033,7 +2033,7 @@ Eingegangen: {DateTime.Now:dd.MM.yyyy HH:mm}";
                 </div>
                 <div class='detail-row'>
                     <span class='detail-label'>Preis</span>
-                    <span class='detail-value'><span class='price'>{service.Price:0.00} {currency}</span></span>
+                    <span class='detail-value'><span class='price'>{(booking.PriceOverride ?? service.Price):0.00} {currency}</span></span>
                 </div>
             </div>
             
@@ -2196,11 +2196,11 @@ Service: {booking.Service.Name}
 Datum: {booking.BookingDate:dd.MM.yyyy}
 Uhrzeit: {booking.StartTime:HH:mm} - {booking.EndTime:HH:mm} Uhr
 Dauer: {booking.Service.DurationMinutes} Minuten
-Preis: {booking.Service.Price:0.00} {currency}
+Preis: {(booking.PriceOverride ?? booking.Service.Price):0.00} {currency}
 Status: Bestätigt
 {(booking.VoucherDiscountAmount is { } voucherDiscountText && voucherDiscountText > 0 ? $@"
 Gutschein ({booking.RedeemedVoucherCode}): -{voucherDiscountText:0.00} {currency}
-Vor Ort zu zahlen: {Math.Max(0, booking.Service.Price - voucherDiscountText):0.00} {currency}
+Vor Ort zu zahlen: {Math.Max(0, (booking.PriceOverride ?? booking.Service.Price) - voucherDiscountText):0.00} {currency}
 " : "")}
 
 TERMIN STORNIEREN:
@@ -2228,7 +2228,7 @@ Service: {service.Name}
 Datum: {booking.BookingDate:dd.MM.yyyy}
 Uhrzeit: {booking.StartTime:HH:mm} - {booking.EndTime:HH:mm} Uhr
 Dauer: {service.DurationMinutes} Minuten
-Preis: {service.Price:0.00} {currency}
+Preis: {(booking.PriceOverride ?? service.Price):0.00} {currency}
 Status: Bestätigt
 
 ------------------------------------------------
