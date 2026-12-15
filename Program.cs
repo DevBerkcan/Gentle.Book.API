@@ -212,6 +212,7 @@ builder.Services.AddScoped<AdminDigestService>();
 builder.Services.AddScoped<NisvRetentionService>();
 builder.Services.AddScoped<RecallAutoSendService>();
 builder.Services.AddScoped<GentleBook.Api.Services.AI.RecallTextGenerator>();
+builder.Services.AddScoped<GentleBook.Api.Services.AI.DictationService>();
 builder.Services.AddScoped<VoucherService>();
 builder.Services.AddScoped<ManualBookingService>();
 builder.Services.AddScoped<EmployeeService>();
