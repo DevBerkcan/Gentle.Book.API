@@ -144,6 +144,11 @@ public class TenantSettings
     public bool AiDictationEnabled { get; set; }
     public DateTime? AiDictationEnabledAt { get; set; }
 
+    /// <summary>"Kurz vor dem Termin" — AI summary of the Kundenakte (Pro/Agency), switched on by the
+    /// owner because treatment notes (possibly health data) are processed by OpenAI.</summary>
+    public bool AiRecordSummaryEnabled { get; set; }
+    public DateTime? AiRecordSummaryEnabledAt { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

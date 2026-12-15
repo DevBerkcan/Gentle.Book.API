@@ -3210,6 +3210,14 @@ namespace GentleBook.Api.Migrations
                     b.Property<DateTime?>("AiDictationEnabledAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<bool>("AiRecordSummaryEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<DateTime?>("AiRecordSummaryEnabledAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<string>("BillingCity")
                         .HasColumnType("nvarchar(max)");
 

@@ -756,6 +756,7 @@ public class GentleBookDbContext : DbContext
             entity.Property(e => e.RecallAutoSend).HasDefaultValue(false);
             entity.Property(e => e.RecallAiPersonalize).HasDefaultValue(false);
             entity.Property(e => e.AiDictationEnabled).HasDefaultValue(false);
+            entity.Property(e => e.AiRecordSummaryEnabled).HasDefaultValue(false);
         });
 
         modelBuilder.Entity<Referral>(entity =>
