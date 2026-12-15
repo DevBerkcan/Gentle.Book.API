@@ -16,6 +16,11 @@ public static class RecallGate
     public static bool IsAllowed(SubscriptionPlan plan) =>
         plan is SubscriptionPlan.Trial or SubscriptionPlan.Professional or SubscriptionPlan.Agency;
 
+    /// <summary>AI-written reminders: GentleBook pays the OpenAI usage, so — like the AI Finder —
+    /// only the paid Pro/Agency plans, not Trial.</summary>
+    public static bool IsAiAllowed(SubscriptionPlan plan) =>
+        plan is SubscriptionPlan.Professional or SubscriptionPlan.Agency;
+
     public static async Task<SubscriptionPlan> GetPlanAsync(GentleBookDbContext db, Guid tenantId) =>
         await db.Subscriptions.IgnoreQueryFilters()
             .Where(s => s.TenantId == tenantId)
