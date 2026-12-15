@@ -136,6 +136,8 @@ public class TenantSettings
     public string? RecallEmailText { get; set; }
     /// <summary>Send reminders automatically every morning to due customers with consent (RecallAutoSendService).</summary>
     public bool RecallAutoSend { get; set; }
+    /// <summary>Let AI write subject + intro of each reminder (RecallTextGenerator). Pro/Agency only.</summary>
+    public bool RecallAiPersonalize { get; set; }
 
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;

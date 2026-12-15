@@ -311,11 +311,20 @@ public class CustomerCareController : ControllerBase
             emailText = settings?.RecallEmailText,
             autoSend = settings?.RecallAutoSend ?? false,
             autoSendMaxOverdueDays = RecallAutoSendService.MaxOverdueDays,
+            aiPersonalize = settings?.RecallAiPersonalize ?? false,
+            aiAvailable = await AiAvailableAsync(tenantId),
             services,
         });
     }
 
-    public record UpdateRecallSettingsDto(int DefaultWeeks, string? EmailText, bool? AutoSend = null);
+    public record UpdateRecallSettingsDto(int DefaultWeeks, string? EmailText, bool? AutoSend = null, bool? AiPersonalize = null);
+
+    /// <summary>AI-written reminders: plan Pro/Agency (RecallGate.IsAiAllowed) and an OpenAI key configured.</summary>
+    private async Task<bool> AiAvailableAsync(Guid tenantId)
+    {
+        var generator = HttpContext?.RequestServices?.GetService<Services.AI.RecallTextGenerator>();
+        return generator is { IsConfigured: true } && RecallGate.IsAiAllowed(await RecallGate.GetPlanAsync(_db, tenantId));
+    }
 
     [HttpPut("recall/settings")]
     public async Task<IActionResult> UpdateRecallSettings([FromBody] UpdateRecallSettingsDto dto)
@@ -327,9 +336,18 @@ public class CustomerCareController : ControllerBase
         var text = dto.EmailText?.Trim();
         if (text is { Length: > 2000 }) return BadRequest(new { message = "Der Text darf höchstens 2000 Zeichen lang sein." });
 
+        if (dto.AiPersonalize == true && !RecallGate.IsAiAllowed(await RecallGate.GetPlanAsync(_db, tenantId)))
+            return StatusCode(402, new
+            {
+                message = "Persönliche KI-Erinnerungen sind in den Tarifen Pro und Agency enthalten.",
+                feature = "recall_ai",
+                upgrade = true,
+            });
+
         var settings = await _db.TenantSettings.FirstOrDefaultAsync(s => s.TenantId == tenantId);
         if (settings == null) return NotFound();
         settings.RecallDefaultWeeks = dto.DefaultWeeks;
+        if (dto.AiPersonalize is { } aiPersonalize) settings.RecallAiPersonalize = aiPersonalize;
         settings.RecallEmailText = string.IsNullOrEmpty(text) ? null : text;
         var autoSendChanged = dto.AutoSend is { } auto && auto != settings.RecallAutoSend;
         if (dto.AutoSend is { } autoSend) settings.RecallAutoSend = autoSend;
@@ -339,7 +357,56 @@ public class CustomerCareController : ControllerBase
             await _audit.LogAsync(settings.RecallAutoSend ? "customer.recall.auto_send.enabled" : "customer.recall.auto_send.disabled",
                 "TenantSettings", settings.Id.ToString(),
                 settings.RecallAutoSend ? "Automatischer Versand der Terminerinnerungen eingeschaltet" : "Automatischer Versand der Terminerinnerungen ausgeschaltet", tenantId);
-        return Ok(new { defaultWeeks = settings.RecallDefaultWeeks, emailText = settings.RecallEmailText, autoSend = settings.RecallAutoSend });
+        return Ok(new { defaultWeeks = settings.RecallDefaultWeeks, emailText = settings.RecallEmailText, autoSend = settings.RecallAutoSend, aiPersonalize = settings.RecallAiPersonalize });
+    }
+
+    public record PreviewRecallDto(Guid? CustomerId);
+
+    /// <summary>
+    /// Example of a reminder for one customer (given, or the most overdue one with a past visit) —
+    /// written by the AI when available, so the studio can see what customers would receive.
+    /// Nothing is sent.
+    /// </summary>
+    [HttpPost("recall/preview")]
+    public async Task<IActionResult> PreviewRecall([FromBody] PreviewRecallDto dto)
+    {
+        var (tenantId, deny) = await RequireRecallAsync();
+        if (deny != null) return deny;
+
+        Customer? customer;
+        if (dto.CustomerId is { } id)
+        {
+            customer = await _db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == id && c.TenantId == tenantId);
+        }
+        else
+        {
+            var lastVisits = await _db.Bookings.AsNoTracking()
+                .Where(b => b.TenantId == tenantId && b.Status == BookingStatus.Completed)
+                .GroupBy(b => b.CustomerId)
+                .Select(g => new { CustomerId = g.Key, Last = g.Max(b => b.BookingDate) })
+                .OrderBy(x => x.Last)
+                .Take(1)
+                .ToListAsync();
+            var pickId = lastVisits.FirstOrDefault()?.CustomerId;
+            customer = pickId == null ? null : await _db.Customers.AsNoTracking().FirstOrDefaultAsync(c => c.Id == pickId);
+        }
+        if (customer == null)
+            return NotFound(new { message = "Für die Vorschau braucht es mindestens einen Kunden mit abgeschlossenem Termin." });
+
+        var tenant = await _db.Tenants.AsNoTracking().FirstAsync(t => t.Id == tenantId);
+        var settings = await _db.TenantSettings.AsNoTracking().FirstOrDefaultAsync(s => s.TenantId == tenantId);
+        var email = HttpContext.RequestServices.GetRequiredService<EmailService>();
+        var composed = await email.ComposeRecallAsync(customer, tenant, settings, useAi: await AiAvailableAsync(tenantId), HttpContext.RequestAborted);
+
+        return Ok(new
+        {
+            customerName = (customer.FirstName + " " + customer.LastName).Trim(),
+            greeting = $"Hallo {customer.FirstName},",
+            subject = composed.Subject,
+            intro = composed.Intro,
+            studioText = settings?.RecallEmailText,
+            isAi = composed.IsAi,
+        });
     }
 
     public record SetServiceIntervalDto(int? Weeks);

@@ -992,21 +992,14 @@ Dein Abonnement verwalten: {subscriptionUrl}"
         var tenantName = settings?.CompanyName ?? tenant.Name;
         var primaryColor = settings?.PrimaryColor ?? "#6355E4";
 
-        var last = await _context.Bookings.IgnoreQueryFilters()
-            .Where(b => b.CustomerId == customer.Id && b.Status == BookingStatus.Completed)
-            .OrderByDescending(b => b.BookingDate).ThenByDescending(b => b.StartTime)
-            .Select(b => new { b.BookingDate, ServiceName = b.Service.Name, Weeks = b.Service.RecallIntervalWeeks })
-            .FirstOrDefaultAsync();
-        var weeks = last?.Weeks is > 0 ? last.Weeks.Value : (settings?.RecallDefaultWeeks ?? 6);
+        var composed = await ComposeRecallAsync(customer, tenant, settings,
+            useAi: settings?.RecallAiPersonalize == true && RecallGate.IsAiAllowed(await RecallGate.GetPlanAsync(_context, customer.TenantId)));
+        var intro = composed.Intro;
 
         var bookingUrl = $"{FrontendUrl.TrimEnd('/')}/booking/{tenant.Slug}";
         var unsubscribeUrl = EmailPreferencesUrl(customer.MarketingToken, "unsubscribe");
         var enc = (string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
         var personal = string.IsNullOrWhiteSpace(settings?.RecallEmailText) ? null : settings!.RecallEmailText!.Trim();
-
-        var intro = last != null
-            ? $"Ihr letzter Termin „{last.ServiceName}“ war am {last.BookingDate:dd.MM.yyyy}. Damit das Ergebnis lange schön bleibt, empfehlen wir etwa alle {weeks} Wochen einen Termin."
-            : "es ist schon eine Weile her – wir würden uns freuen, Sie bald wiederzusehen.";
 
         var content = $@"
             <div class='greeting'>Hallo {enc(customer.FirstName)},</div>
@@ -1026,9 +1019,48 @@ Dein Abonnement verwalten: {subscriptionUrl}"
                    $"Sie erhalten diese E-Mail, weil Sie Terminerinnerungen von {tenantName} zugestimmt haben. Abmelden: {unsubscribeUrl}";
 
         return await SendCustomerMailAsync(customer, customer.TenantId, EmailType.Recall,
-            $"Zeit für Ihren nächsten Termin bei {tenantName}?",
+            composed.Subject,
             GetBaseEmailTemplate("Zeit für Ihren nächsten Termin?", content, tenantName, GetAbsoluteLogoUrl(settings?.LogoUrl), primaryColor),
             text, unsubscribeUrl);
+    }
+
+    public sealed record RecallMailText(string Subject, string Intro, bool IsAi);
+
+    /// <summary>
+    /// Subject + intro of a reminder. With useAi the AI writes both (RecallTextGenerator, no
+    /// personal data sent); any AI failure silently falls back to the standard text.
+    /// Also used by the admin preview (CustomerCareController.PreviewRecall).
+    /// </summary>
+    public async Task<RecallMailText> ComposeRecallAsync(Customer customer, Tenant tenant, TenantSettings? settings, bool useAi, CancellationToken ct = default)
+    {
+        var tenantName = settings?.CompanyName ?? tenant.Name;
+        var completed = await _context.Bookings.IgnoreQueryFilters().AsNoTracking()
+            .Where(b => b.CustomerId == customer.Id && b.Status == BookingStatus.Completed)
+            .OrderByDescending(b => b.BookingDate).ThenByDescending(b => b.StartTime)
+            .Select(b => new { b.BookingDate, ServiceName = b.Service.Name, Weeks = b.Service.RecallIntervalWeeks })
+            .ToListAsync(ct);
+        var last = completed.FirstOrDefault();
+        var weeks = last?.Weeks is > 0 ? last.Weeks.Value : (settings?.RecallDefaultWeeks ?? 6);
+
+        var standardSubject = $"Zeit für Ihren nächsten Termin bei {tenantName}?";
+        var standardIntro = last != null
+            ? $"Ihr letzter Termin „{last.ServiceName}“ war am {last.BookingDate:dd.MM.yyyy}. Damit das Ergebnis lange schön bleibt, empfehlen wir etwa alle {weeks} Wochen einen Termin."
+            : "es ist schon eine Weile her – wir würden uns freuen, Sie bald wiederzusehen.";
+
+        if (useAi && last != null)
+        {
+            using var scope = _scopeFactory.CreateScope();
+            var generator = scope.ServiceProvider.GetService<Services.AI.RecallTextGenerator>();
+            if (generator != null)
+            {
+                var (today, _) = CustomerMarketingRules.StudioNow();
+                var input = new Services.AI.RecallTextInput(tenantName, tenant.IndustryType, last.ServiceName, last.BookingDate,
+                    Math.Max(0, (today.DayNumber - last.BookingDate.DayNumber) / 7), weeks, completed.Count);
+                var ai = await generator.GenerateAsync(customer.TenantId, input, ct);
+                if (ai != null) return new RecallMailText(ai.Subject, ai.Intro, true);
+            }
+        }
+        return new RecallMailText(standardSubject, standardIntro, false);
     }
 
     private async Task<bool> SendCustomerMailAsync(Customer customer, Guid tenantId, EmailType type, string subject, string html, string text, string? unsubscribeUrl)
