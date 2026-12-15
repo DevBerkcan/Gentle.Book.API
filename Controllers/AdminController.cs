@@ -223,7 +223,7 @@ public class AdminController : ControllerBase
         {
             var employeeId = GetEmployeeScope();
             if (employeeId.HasValue)
-                dto = dto with { EmployeeId = employeeId.Value };
+                dto = dto with { EmployeeId = employeeId.Value, OverrideMinInterval = false }; // only admins may override
 
             var booking = await _manualBookingService.CreateManualBookingAsync(dto);
 
@@ -237,6 +237,11 @@ public class AdminController : ControllerBase
         {
             _logger.LogWarning(ex, "Invalid manual booking request");
             return BadRequest(new { message = ex.Message });
+        }
+        catch (MinIntervalViolationException ex)
+        {
+            // The calendar offers "Trotzdem buchen" to admins (canOverride) and resends with OverrideMinInterval.
+            return Conflict(new { message = ex.Message, code = "min_interval", canOverride = !GetEmployeeScope().HasValue });
         }
         catch (InvalidOperationException ex)
         {

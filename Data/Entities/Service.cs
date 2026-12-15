@@ -27,6 +27,9 @@ public class Service
     public int? DurationMedium { get; set; }
     public decimal? PriceLong { get; set; }
     public int? DurationLong { get; set; }
+
+    /// <summary>Beauty: minimum days between two bookings of this service for the same customer (MinIntervalRules); null = no rule.</summary>
+    public int? MinIntervalDays { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

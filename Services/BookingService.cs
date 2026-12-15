@@ -167,6 +167,11 @@ public class BookingService
             customer = await FindOrCreateCustomerForPublicBookingAsync(tenantId, dto.Customer, dto.EmployeeId);
         }
 
+        // Beauty: minimum interval between two bookings of this service (e.g. laser every 28 days).
+        // A brand-new customer has no history (her Id isn't in the database yet), so this is a no-op for her.
+        var intervalError = await MinIntervalRules.ValidateAsync(_context, tenantId, service, customer.Id, bookingDate);
+        if (intervalError != null) throw new InvalidOperationException(intervalError);
+
         // 7. Resolve employee (optional) — must belong to the same tenant as the service
         Employee? employee = null;
         if (dto.EmployeeId.HasValue)

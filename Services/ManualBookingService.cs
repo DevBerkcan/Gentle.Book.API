@@ -130,6 +130,13 @@ public class ManualBookingService
             customer = await FindOrCreateCustomerForManualBookingAsync(dto, dto.EmployeeId);
         }
 
+        // Beauty: minimum interval between treatments — admins may book anyway (e.g. a touch-up).
+        if (!dto.OverrideMinInterval)
+        {
+            var intervalError = await MinIntervalRules.ValidateAsync(_context, tenantId, service, customer.Id, bookingDate);
+            if (intervalError != null) throw new MinIntervalViolationException(intervalError);
+        }
+
         // Create booking
         var booking = new Booking
         {
