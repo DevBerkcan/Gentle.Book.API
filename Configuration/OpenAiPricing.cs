@@ -20,6 +20,12 @@ public static class OpenAiPricing
         ["gpt-4.1"] = (2.00m, 8.00m),
     };
 
+    /// <summary>Speech-to-text (gpt-4o-mini-transcribe) is billed per audio minute.</summary>
+    public const decimal TranscriptionUsdPerMinute = 0.003m;
+
+    public static decimal EstimateTranscriptionCost(double seconds) =>
+        Math.Round((decimal)Math.Max(seconds, 1) / 60m * TranscriptionUsdPerMinute, 4);
+
     public static decimal EstimateCost(string model, int inputTokens, int outputTokens)
     {
         var (inRate, outRate) = Rates.TryGetValue(model, out var rate) ? rate : Rates["gpt-4o-mini"];

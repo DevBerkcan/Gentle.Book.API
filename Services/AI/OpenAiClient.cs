@@ -11,7 +11,7 @@ namespace GentleBook.Api.Services.AI;
 // (Options/AiProviderOptions.cs, "Ai" config section) — GentleBook itself pays for usage across
 // every Agency tenant, which is exactly why Agency pricing is negotiated per customer rather
 // than fixed (see Subscription.NegotiatedMonthlyPrice).
-public class OpenAiClient
+public partial class OpenAiClient
 {
     private const string DefaultModel = "gpt-4o-mini";
 
@@ -65,6 +65,36 @@ public class OpenAiClient
         var content = body.Choices.FirstOrDefault()?.Message.Content ?? "";
         return new OpenAiChatResult(content, body.Model, body.Usage?.PromptTokens ?? 0, body.Usage?.CompletionTokens ?? 0);
     }
+}
+
+public partial class OpenAiClient
+{
+    public const string TranscriptionModel = "gpt-4o-mini-transcribe";
+
+    /// <summary>Speech-to-text for dictated notes. The audio is streamed through, never stored.</summary>
+    public async Task<string> TranscribeAsync(Stream audio, string fileName, string contentType, string? prompt, CancellationToken ct = default)
+    {
+        using var form = new MultipartFormDataContent();
+        var file = new StreamContent(audio);
+        file.Headers.ContentType = new MediaTypeHeaderValue(string.IsNullOrWhiteSpace(contentType) ? "application/octet-stream" : contentType.Split(';')[0]);
+        form.Add(file, "file", fileName);
+        form.Add(new StringContent(TranscriptionModel), "model");
+        form.Add(new StringContent("de"), "language");
+        form.Add(new StringContent("json"), "response_format");
+        if (!string.IsNullOrWhiteSpace(prompt)) form.Add(new StringContent(prompt), "prompt");
+
+        var req = new HttpRequestMessage(HttpMethod.Post, "audio/transcriptions") { Content = form };
+        Authorize(req);
+        var res = await _http.SendAsync(req, ct);
+        res.EnsureSuccessStatusCode();
+        var body = await res.Content.ReadFromJsonAsync<OpenAiTranscriptionResponse>(cancellationToken: ct);
+        return body?.Text?.Trim() ?? "";
+    }
+}
+
+internal class OpenAiTranscriptionResponse
+{
+    [JsonPropertyName("text")] public string? Text { get; set; }
 }
 
 public record OpenAiChatResult(string Content, string Model, int InputTokens, int OutputTokens);

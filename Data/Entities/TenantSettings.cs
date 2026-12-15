@@ -139,6 +139,11 @@ public class TenantSettings
     /// <summary>Let AI write subject + intro of each reminder (RecallTextGenerator). Pro/Agency only.</summary>
     public bool RecallAiPersonalize { get; set; }
 
+    /// <summary>Notizen per Sprache diktieren (Beauty, Pro/Agency) — switched on deliberately by the
+    /// owner because the audio (often health data) is processed by OpenAI. See DictationGate.</summary>
+    public bool AiDictationEnabled { get; set; }
+    public DateTime? AiDictationEnabledAt { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
