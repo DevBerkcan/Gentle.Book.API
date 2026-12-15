@@ -87,6 +87,7 @@ public class GentleBookDbContext : DbContext
     public DbSet<NisvDevice> NisvDevices { get; set; }
     public DbSet<NisvDeviceLogEntry> NisvDeviceLogEntries { get; set; }
     public DbSet<NisvConsultation> NisvConsultations { get; set; }
+    public DbSet<ColorRecord> ColorRecords { get; set; }
     public DbSet<NisvTreatmentRecord> NisvTreatmentRecords { get; set; }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -143,6 +144,7 @@ public class GentleBookDbContext : DbContext
         modelBuilder.Entity<TreatmentPackage>().HasQueryFilter(p => CurrentTenantId == null || p.TenantId == CurrentTenantId);
         modelBuilder.Entity<Referral>().HasQueryFilter(r => CurrentTenantId == null || r.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvQualification>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ColorRecord>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvDevice>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvDeviceLogEntry>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvConsultation>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
@@ -689,6 +691,28 @@ public class GentleBookDbContext : DbContext
             entity.Property(e => e.EmployeeName).HasMaxLength(200);
             entity.HasIndex(e => new { e.TenantId, e.DeviceId });
             entity.HasOne(e => e.Device).WithMany(d => d.LogEntries).HasForeignKey(e => e.DeviceId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
+        });
+
+        // ── Farbkartei (Friseur) ───────────────────────────────
+        modelBuilder.Entity<ColorRecord>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.EmployeeName).HasMaxLength(200);
+            entity.Property(e => e.Technique).IsRequired().HasMaxLength(50);
+            entity.Property(e => e.Brand).HasMaxLength(100);
+            entity.Property(e => e.Developer).HasMaxLength(30);
+            entity.Property(e => e.MixRatio).HasMaxLength(20);
+            entity.Property(e => e.Area).HasMaxLength(100);
+            entity.Property(e => e.BaseShade).HasMaxLength(100);
+            entity.Property(e => e.TargetShade).HasMaxLength(100);
+            entity.Property(e => e.Result).HasMaxLength(1000);
+            entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.OwnsMany(e => e.Components, c => c.ToJson());
+            entity.HasIndex(e => new { e.TenantId, e.CustomerId, e.AppliedOn });
+            // Customer rows are only ever anonymised (never hard-deleted) except by a tenant purge,
+            // which removes these explicitly first; Tenant FK NoAction avoids multiple cascade paths.
+            entity.HasOne(e => e.Customer).WithMany().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
         });
 

@@ -346,6 +346,9 @@ public class CustomerService
             booking.AdminNotes = null;
         }
 
+        // Farbkartei: colour formulas are personal notes without a retention duty — erased too.
+        _context.ColorRecords.RemoveRange(await _context.ColorRecords.Where(r => r.CustomerId == customer.Id).ToListAsync());
+
         var activePackages = await _context.TreatmentPackages
             .Where(p => p.CustomerId == customer.Id && p.Status == TreatmentPackageStatus.Active)
             .ToListAsync();
@@ -408,6 +411,11 @@ public class CustomerService
                     customer.LastRecallSentAt,
                 },
             },
+            ColorRecords = await _context.ColorRecords.AsNoTracking()
+                .Where(r => r.CustomerId == customer.Id)
+                .OrderByDescending(r => r.AppliedOn)
+                .Select(r => new { r.AppliedOn, r.Technique, r.Brand, r.Components, r.Developer, r.MixRatio, r.ProcessingMinutes, r.Area, r.BaseShade, r.TargetShade, r.Result, r.Notes })
+                .ToListAsync(),
             Bookings = customer.Bookings
                 .OrderByDescending(b => b.BookingDate)
                 .ThenByDescending(b => b.StartTime)

@@ -461,6 +461,7 @@ public class SuperAdminController : ControllerBase
             await _db.WaitlistEntries.IgnoreQueryFilters().Where(w => w.TenantId == id).ExecuteDeleteAsync();
             await _db.EmployeeNotes.IgnoreQueryFilters().Where(n => n.TenantId == id).ExecuteDeleteAsync();
             // NiSV: Customer FK is Restrict, Tenant FKs are NoAction — remove explicitly first.
+            await _db.ColorRecords.IgnoreQueryFilters().Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await _db.NisvTreatmentRecords.IgnoreQueryFilters().Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await _db.NisvConsultations.IgnoreQueryFilters().Where(x => x.TenantId == id).ExecuteDeleteAsync();
             await _db.NisvDeviceLogEntries.IgnoreQueryFilters().Where(x => x.TenantId == id).ExecuteDeleteAsync();

@@ -14,6 +14,7 @@ public static class IndustryFeatures
     public const string Nisv = "nisv";
     public const string Dictation = "dictation";
     public const string IntakeForms = "intake_forms";
+    public const string ColorRecords = "color_records";
 
     public sealed record Feature(
         string Key,
@@ -40,6 +41,10 @@ public static class IndustryFeatures
             new[] { IndustryType.Beauty, IndustryType.Hairdresser, IndustryType.Nail, IndustryType.Barbershop, IndustryType.Tattoo, IndustryType.Massage },
             "Agency, Testphase",
             p => AgencyFeatureGate.ValidateNonAiForPlan(p) == null, HasSwitch: false),
+        new Feature(ColorRecords, "Farbkartei",
+            "Farbrezepturen pro Kundin: Technik, Marke, Nuancen mit Mengen, Oxidant, Mischverhältnis, Einwirkzeit, Ergebnis – mit „Letzte Rezeptur übernehmen“.",
+            new[] { IndustryType.Hairdresser }, "Pro, Agency, Testphase",
+            p => p is SubscriptionPlan.Trial or SubscriptionPlan.Professional or SubscriptionPlan.Agency, HasSwitch: false),
     };
 
     public static Feature? Get(string key) => All.FirstOrDefault(f => f.Key == key);
