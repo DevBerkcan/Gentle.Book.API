@@ -8,20 +8,10 @@ namespace GentleBook.Api.Configuration;
 // (not instead of) the Agency plan gate.
 public static class IntakeFormIndustryGate
 {
-    private static readonly IndustryType[] AllowedIndustries =
-    {
-        IndustryType.Beauty,
-        IndustryType.Hairdresser,
-        IndustryType.Nail,
-        IndustryType.Barbershop,
-        IndustryType.Tattoo,
-        IndustryType.Massage,
-    };
-
     public static string? ValidateForIndustry(IndustryType industry) =>
-        AllowedIndustries.Contains(industry)
+        IndustryFeatures.AppliesTo(IndustryFeatures.IntakeForms, industry)
             ? null
             : "Formulare sind für diese Branche nicht verfügbar.";
 
-    public static bool IsAllowed(IndustryType industry) => AllowedIndustries.Contains(industry);
+    public static bool IsAllowed(IndustryType industry) => IndustryFeatures.AppliesTo(IndustryFeatures.IntakeForms, industry);
 }

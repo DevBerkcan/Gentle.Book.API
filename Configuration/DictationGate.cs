@@ -12,7 +12,7 @@ public static class DictationGate
     public const long MaxAudioBytes = 10 * 1024 * 1024;
     public const int MaxSeconds = 180;
 
-    public static bool IsIndustryAllowed(IndustryType industry) => industry == IndustryType.Beauty;
+    public static bool IsIndustryAllowed(IndustryType industry) => IndustryFeatures.AppliesTo(IndustryFeatures.Dictation, industry);
 
     public static bool IsPlanAllowed(SubscriptionPlan plan) =>
         plan is SubscriptionPlan.Professional or SubscriptionPlan.Agency;
