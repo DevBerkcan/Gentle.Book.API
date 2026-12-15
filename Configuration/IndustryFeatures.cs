@@ -16,6 +16,7 @@ public static class IndustryFeatures
     public const string IntakeForms = "intake_forms";
     public const string ColorRecords = "color_records";
     public const string HairLengthPricing = "hair_length_pricing";
+    public const string MinInterval = "min_interval";
 
     public sealed record Feature(
         string Key,
@@ -49,6 +50,10 @@ public static class IndustryFeatures
         new Feature(HairLengthPricing, "Preis & Dauer nach Haarlänge",
             "Pro Leistung Preis und Dauer für kurze, mittellange und lange Haare; Kundinnen wählen ihre Haarlänge bei der Online-Buchung.",
             new[] { IndustryType.Hairdresser }, "alle Tarife",
+            _ => true, HasSwitch: false),
+        new Feature(MinInterval, "Mindestabstand zwischen Behandlungen",
+            "Pro Leistung ein Mindestabstand in Tagen (z. B. Laser 28 Tage); zu frühe Online-Buchungen werden abgelehnt, im Kalender gibt es eine Warnung.",
+            new[] { IndustryType.Beauty }, "alle Tarife",
             _ => true, HasSwitch: false),
     };
 

@@ -16,7 +16,9 @@ public record CreateManualBookingDto(
     // booking is made for the package's own customer (not matched by name/email).
     Guid? TreatmentPackageId = null,
     // Friseur: hair length for services with length pricing ("Short" | "Medium" | "Long").
-    string? HairLength = null
+    string? HairLength = null,
+    // Beauty: book although the service's minimum interval isn't met (admins only — see AdminController).
+    bool OverrideMinInterval = false
 );
 
 public record ManualBookingResponseDto(
