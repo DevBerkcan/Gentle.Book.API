@@ -137,6 +137,15 @@ public class DataSubjectRequestService
             Bookings = bookings,
             EmployeeNotes = employeeNotes,
             Nisv = nisv,
+            ColorRecords = await _db.ColorRecords.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.TenantId == tenantId)
+                .OrderBy(x => x.CustomerId).ThenBy(x => x.AppliedOn)
+                .Select(x => new
+                {
+                    x.Id, x.CustomerId, x.BookingId, x.EmployeeName, x.AppliedOn, x.Technique, x.Brand, x.Components,
+                    x.Developer, x.MixRatio, x.ProcessingMinutes, x.Area, x.BaseShade, x.TargetShade, x.Result, x.Notes,
+                })
+                .ToListAsync(),
         };
     }
 

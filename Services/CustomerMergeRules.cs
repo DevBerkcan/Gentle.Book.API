@@ -142,6 +142,10 @@ public static partial class CustomerMergeRules
         var nisvTreatments = await db.NisvTreatmentRecords.Where(r => r.CustomerId == sourceId && r.TenantId == tenantId).ToListAsync();
         foreach (var r in nisvTreatments) r.CustomerId = targetId;
 
+        // Farbkartei (Friseur): formulas belong to the person.
+        var colorRecords = await db.ColorRecords.Where(r => r.CustomerId == sourceId && r.TenantId == tenantId).ToListAsync();
+        foreach (var r in colorRecords) r.CustomerId = targetId;
+
         // Referrals: ReferredCustomerId is unique, and a merge must never turn into a self-referral.
         // Rows that cannot move stay on the (anonymized) duplicate as history.
         var movedReferrals = 0;
