@@ -81,7 +81,7 @@ public class CustomerCareController : ControllerBase
             {
                 b.Id, b.BookingDate, b.StartTime, b.EndTime, b.Status, b.CustomerNotes, b.AdminNotes, b.ServiceId,
                 ServiceName = b.Service != null ? b.Service.Name : "Leistung gelöscht",
-                Price = b.Service != null ? b.Service.Price : 0,
+                Price = b.PriceOverride ?? (b.Service != null ? b.Service.Price : 0),
                 Currency = b.Service != null ? b.Service.Currency : "EUR",
                 EmployeeName = b.Employee != null ? b.Employee.Name : null,
             })

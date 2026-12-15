@@ -1,4 +1,4 @@
-﻿using System.Data;
+using System.Data;
 using GentleBook.Api.Data;
 using GentleBook.Api.Data.Entities;
 using GentleBook.Api.DTOs;
@@ -54,7 +54,10 @@ public class ManualBookingService
         if (!TimeOnly.TryParse(dto.StartTime, out var startTime))
             throw new ArgumentException("Ungültiges Zeitformat");
 
-        var endTime = startTime.AddMinutes(service.DurationMinutes);
+        var (hairLength, hairLengthError) = await HairLengthRules.ForBookingAsync(_context, tenantId, service, dto.HairLength);
+        if (hairLengthError != null) throw new InvalidOperationException(hairLengthError);
+        var (durationMinutes, bookingPrice) = HairLengthRules.Resolve(service, hairLength);
+        var endTime = startTime.AddMinutes(durationMinutes);
 
         // Plan limit: bookings per calendar month (same enforcement as public bookings)
         var subscription = await _context.Subscriptions.FirstOrDefaultAsync(s => s.TenantId == tenantId);
@@ -145,6 +148,8 @@ public class ManualBookingService
             UpdatedAt = DateTime.UtcNow
         };
 
+        booking.HairLength = hairLength;
+        if (bookingPrice != service.Price) booking.PriceOverride = bookingPrice;
         _context.Bookings.Add(booking);
 
         // Update customer stats. LastVisit means "the customer was actually here" — a manual
@@ -161,14 +166,14 @@ public class ManualBookingService
         // leaving a booking with a silently-failed "paid by voucher" note.
         if (!string.IsNullOrWhiteSpace(dto.VoucherCode))
         {
-            var (voucher, discountAmount) = await _voucherService.RedeemAsync(tenantId, dto.VoucherCode, service.Price);
+            var (voucher, discountAmount) = await _voucherService.RedeemAsync(tenantId, dto.VoucherCode, bookingPrice);
             booking.RedeemedVoucherCode = voucher.Code;
             // RedeemAsync already computes discountAmount correctly for MonetaryValue (amount
             // actually deducted) and PercentageDiscount (rounded % of the price) — it stays 0 for
             // SessionPackage since that type has no per-redemption monetary value there, but a
             // session credit covers the full service price, same as if paid in full.
             booking.VoucherDiscountAmount = voucher.Type == VoucherType.SessionPackage
-                ? service.Price
+                ? bookingPrice
                 : discountAmount;
         }
 
@@ -214,7 +219,7 @@ public class ManualBookingService
                 bookingDate.ToString("yyyy-MM-dd"),
                 startTime.ToString("HH:mm"),
                 endTime.ToString("HH:mm"),
-                service.Price,
+                bookingPrice,
                 service.Currency,
                 booking.RedeemedVoucherCode,
                 booking.VoucherDiscountAmount
@@ -292,7 +297,7 @@ public class ManualBookingService
                 booking.BookingDate.ToString("yyyy-MM-dd"),
                 booking.StartTime.ToString("HH:mm"),
                 booking.EndTime.ToString("HH:mm"),
-                booking.Service.Price,
+                booking.PriceOverride ?? booking.Service.Price,
                 booking.Service.Currency,
                 booking.RedeemedVoucherCode,
                 booking.VoucherDiscountAmount

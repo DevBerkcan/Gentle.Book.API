@@ -17,7 +17,9 @@ public record CreateBookingDto(
     string? ReferralCode = null,
     // Unticked by default on the form. True only starts the double opt-in (confirmation email);
     // false never revokes an existing consent.
-    bool MarketingConsent = false
+    bool MarketingConsent = false,
+    // Friseur: chosen hair length ("Short" | "Medium" | "Long") for services with length pricing.
+    string? HairLength = null
     // No LocationId here on purpose: Booking.LocationId is derived from the booked Service's
     // LocationId (BookingService.CreateBookingAsync) — the location is already implied by
     // which service was picked, and trusting a client-supplied location would let it diverge

@@ -71,7 +71,7 @@ public class AdminService
                 CustomerEmail = b.Customer != null ? b.Customer.Email : null,
                 CustomerPhone = b.Customer != null ? b.Customer.Phone : null,
                 ServiceName = b.Service != null ? b.Service.Name : "Unknown Service",
-                ServicePrice = b.Service != null ? b.Service.Price : 0,
+                ServicePrice = b.PriceOverride ?? (b.Service != null ? b.Service.Price : 0),
                 ServiceCurrency = b.Service != null ? b.Service.Currency : "CHF"
             })
             .ToListAsync();
@@ -172,7 +172,7 @@ public class AdminService
             .Where(b => b.CreatedAt >= startOfMonth && b.Status != BookingStatus.Cancelled && b.Service != null)
             .Select(b => new {
                 b.Status,
-                Price = b.Service.Price,
+                Price = b.PriceOverride ?? b.Service.Price,
                 Currency = b.Service.Currency
             })
             .ToListAsync();
@@ -182,7 +182,7 @@ public class AdminService
             .Where(b => b.CreatedAt >= startOfLastMonth && b.CreatedAt <= endOfLastMonth && b.Status != BookingStatus.Cancelled && b.Service != null)
             .Select(b => new {
                 b.Status,
-                Price = b.Service.Price,
+                Price = b.PriceOverride ?? b.Service.Price,
                 Currency = b.Service.Currency
             })
             .ToListAsync();
@@ -225,7 +225,7 @@ public class AdminService
             {
                 ServiceId = b.Service.Id,
                 ServiceName = b.Service.Name,
-                Price = b.Service.Price,
+                Price = b.PriceOverride ?? b.Service.Price,
                 Currency = b.Service.Currency
             })
             .ToListAsync();
@@ -362,7 +362,7 @@ public class AdminService
                 b.BookingDate.ToString("yyyy-MM-dd"),
                 b.StartTime.ToString("HH:mm"),
                 b.EndTime.ToString("HH:mm"),
-                b.Service?.Price ?? 0,
+                b.PriceOverride ?? b.Service?.Price ?? 0,
                 b.Service?.Currency ?? "CHF",
                 b.CustomerNotes,
                 b.CreatedAt,
@@ -372,7 +372,8 @@ public class AdminService
                 history.TryGetValue(b.Id, out var h) ? h.IsNewCustomer : null,
                 h?.PreviousVisits,
                 b.CustomerId,
-                b.AdminNotes
+                b.AdminNotes,
+                b.HairLength
             );
         }).ToList();
 
@@ -523,7 +524,7 @@ public class AdminService
             booking.BookingDate.ToString("yyyy-MM-dd"),
             booking.StartTime.ToString("HH:mm"),
             booking.EndTime.ToString("HH:mm"),
-            booking.Service?.Price ?? 0,
+            booking.PriceOverride ?? booking.Service?.Price ?? 0,
             booking.Service?.Currency ?? "CHF",
             booking.CustomerNotes,
             booking.CreatedAt,

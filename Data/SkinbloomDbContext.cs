@@ -655,6 +655,11 @@ public class GentleBookDbContext : DbContext
         // are NoAction where the parent already cascades from Tenant (SQL Server "multiple
         // cascade paths"); every tenant purge/delete removes NiSV rows explicitly first.
         modelBuilder.Entity<Service>().Property(e => e.NisvTechnology).HasConversion<string>().HasMaxLength(30);
+        modelBuilder.Entity<Service>().Property(e => e.HairLengthPricing).HasDefaultValue(false);
+        modelBuilder.Entity<Service>().Property(e => e.PriceMedium).HasPrecision(10, 2);
+        modelBuilder.Entity<Service>().Property(e => e.PriceLong).HasPrecision(10, 2);
+        modelBuilder.Entity<Booking>().Property(e => e.HairLength).HasMaxLength(10);
+        modelBuilder.Entity<Booking>().Property(e => e.PriceOverride).HasPrecision(10, 2);
 
         modelBuilder.Entity<NisvQualification>(entity =>
         {

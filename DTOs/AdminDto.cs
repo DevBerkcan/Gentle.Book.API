@@ -77,7 +77,9 @@ public record BookingListItemDto(
     bool? IsNewCustomer = null,
     int? PreviousVisits = null,
     Guid? CustomerId = null,
-    string? AdminNotes = null
+    string? AdminNotes = null,
+    /// <summary>Friseur: "Short" | "Medium" | "Long" when booked with length pricing.</summary>
+    string? HairLength = null
 );
 
 // Update Booking Status Request

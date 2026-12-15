@@ -2037,7 +2037,7 @@ public class SuperAdminController : ControllerBase
                 Label = new DateTime(g.Key.Year, g.Key.Month, 1).ToString("MMM yyyy"),
                 Bookings = g.Count(),
                 Revenue  = g.Where(b => b.Status != BookingStatus.Cancelled)
-                            .Sum(b => b.Service?.Price ?? 0),
+                            .Sum(b => b.PriceOverride ?? b.Service?.Price ?? 0),
             })
             .OrderBy(x => x.Year).ThenBy(x => x.Month)
             .ToList();

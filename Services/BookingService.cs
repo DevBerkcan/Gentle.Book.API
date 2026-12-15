@@ -46,8 +46,13 @@ public class BookingService
         if (!TimeOnly.TryParse(dto.StartTime, out var startTime))
             throw new ArgumentException("Ungültiges Zeitformat");
 
-        var endTime = startTime.AddMinutes(service.DurationMinutes);
         var tenantId = service.TenantId;
+
+        // Friseur: duration and price depend on the chosen hair length (HairLengthRules).
+        var (hairLength, hairLengthError) = await HairLengthRules.ForBookingAsync(_context, tenantId, service, dto.HairLength);
+        if (hairLengthError != null) throw new InvalidOperationException(hairLengthError);
+        var (durationMinutes, bookingPrice) = HairLengthRules.Resolve(service, hairLength);
+        var endTime = startTime.AddMinutes(durationMinutes);
 
         // Reject past date/time in the tenant's own timezone — checking only the calendar date
         // (as before) let a customer book a same-day slot that had already started/passed,
@@ -196,6 +201,8 @@ public class BookingService
             UpdatedAt = DateTime.UtcNow,
         };
 
+        booking.HairLength = hairLength;
+        if (bookingPrice != service.Price) booking.PriceOverride = bookingPrice;
         _context.Bookings.Add(booking);
 
         if (activeReservation != null)
@@ -619,7 +626,7 @@ public class BookingService
                 b.BookingDate.ToString("yyyy-MM-dd"),
                 b.StartTime.ToString("HH:mm"),
                 b.EndTime.ToString("HH:mm"),
-                service.Price,
+                b.PriceOverride ?? service.Price,
                 service.Currency
             ),
             // Prefer the name as actually typed on this booking (see Booking.ContactFirstName)

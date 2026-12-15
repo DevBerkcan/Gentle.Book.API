@@ -1,4 +1,4 @@
-﻿using GentleBook.Api.Data;
+using GentleBook.Api.Data;
 using GentleBook.Api.Data.Entities;
 using GentleBook.Api.DTOs;
 using Microsoft.EntityFrameworkCore;
@@ -74,7 +74,7 @@ public class TrackingService
                         && b.Status != BookingStatus.Cancelled)
             .Select(b => new
             {
-                b.Service.Price,
+                Price = b.PriceOverride ?? b.Service.Price,
                 b.Service.Currency
             })
             .ToListAsync();
@@ -158,7 +158,7 @@ public class TrackingService
                         && b.Status != BookingStatus.Cancelled)
             .Select(b => new
             {
-                b.Service.Price,
+                Price = b.PriceOverride ?? b.Service.Price,
                 b.Service.Currency
             })
             .ToListAsync();
@@ -170,7 +170,7 @@ public class TrackingService
                         && b.Status != BookingStatus.Cancelled)
             .Select(b => new
             {
-                b.Service.Price,
+                Price = b.PriceOverride ?? b.Service.Price,
                 b.Service.Currency
             })
             .ToListAsync();
@@ -182,7 +182,7 @@ public class TrackingService
                         && b.Status != BookingStatus.Cancelled)
             .Select(b => new
             {
-                b.Service.Price,
+                Price = b.PriceOverride ?? b.Service.Price,
                 b.Service.Currency
             })
             .ToListAsync();
@@ -193,7 +193,7 @@ public class TrackingService
             .Where(b => b.Status != BookingStatus.Cancelled)
             .Select(b => new
             {
-                b.Service.Price,
+                Price = b.PriceOverride ?? b.Service.Price,
                 b.Service.Currency
             })
             .ToListAsync();
