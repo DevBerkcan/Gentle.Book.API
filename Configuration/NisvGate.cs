@@ -25,7 +25,7 @@ public static class NisvGate
     public static bool IsPlanAllowed(SubscriptionPlan plan) =>
         plan is SubscriptionPlan.Trial or SubscriptionPlan.Professional or SubscriptionPlan.Agency;
 
-    public static bool IsIndustryAllowed(IndustryType industry) => industry == IndustryType.Beauty;
+    public static bool IsIndustryAllowed(IndustryType industry) => IndustryFeatures.AppliesTo(IndustryFeatures.Nisv, industry);
 
     /// <summary>Null when the module may be switched on, otherwise a German reason.</summary>
     public static string? ValidateAvailability(IndustryType industry, SubscriptionPlan plan)

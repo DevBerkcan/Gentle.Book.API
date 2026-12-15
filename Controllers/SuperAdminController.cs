@@ -281,11 +281,17 @@ public class SuperAdminController : ControllerBase
         var tenant = await _db.Tenants.FindAsync(id);
         if (tenant == null) return NotFound();
 
+        var oldIndustry = tenant.IndustryType;
         if (!string.IsNullOrWhiteSpace(dto.Name)) tenant.Name = dto.Name;
         if (dto.IndustryType.HasValue) tenant.IndustryType = dto.IndustryType.Value;
         tenant.UpdatedAt = DateTime.UtcNow;
 
         await _db.SaveChangesAsync();
+        // Industry decides which extras (NiSV, Diktat, Anamnesebögen …) the studio sees. Data of
+        // extras that no longer apply is kept untouched — they simply become unavailable.
+        if (tenant.IndustryType != oldIndustry)
+            await _audit.LogAsync("tenant.industry_changed", "Tenant", tenant.Id.ToString(),
+                $"Branche geändert: {oldIndustry} → {tenant.IndustryType}", tenant.Id);
         return NoContent();
     }
 
@@ -838,6 +844,68 @@ public class SuperAdminController : ControllerBase
             dto.Enabled ? "NiSV-Modul durch SuperAdmin aktiviert" : "NiSV-Modul durch SuperAdmin deaktiviert (Protokolle bleiben erhalten)", id);
 
         return await GetTenantNisv(id);
+    }
+
+    // ── Branchenfunktionen (Configuration/IndustryFeatures.cs) ───────────────
+
+    [HttpGet("tenants/{id:guid}/industry-features")]
+    public async Task<IActionResult> GetIndustryFeatures(Guid id)
+    {
+        if (ForbidIfNotSuperAdmin() is { } err) return err;
+        var tenant = await _db.Tenants.Include(t => t.Subscription).AsNoTracking().FirstOrDefaultAsync(t => t.Id == id);
+        if (tenant == null) return NotFound();
+        var settings = await _db.TenantSettings.AsNoTracking().FirstOrDefaultAsync(s => s.TenantId == id);
+        var plan = tenant.Subscription?.Plan ?? SubscriptionPlan.Trial;
+
+        return Ok(new
+        {
+            industry = tenant.IndustryType.ToString(),
+            plan = plan.ToString(),
+            features = IndustryFeatures.All.Select(f => new
+            {
+                f.Key,
+                f.Label,
+                f.Description,
+                industries = f.Industries.Select(i => i.ToString()),
+                appliesToIndustry = f.Industries.Contains(tenant.IndustryType),
+                planAllowed = f.PlanAllowed(plan),
+                f.PlanLabel,
+                f.HasSwitch,
+                switchedOn = IndustryFeatures.GetSwitch(settings, f.Key),
+                active = IndustryFeatures.IsActive(f, tenant.IndustryType, plan, settings),
+            }),
+        });
+    }
+
+    public record SetIndustryFeatureDto(bool Enabled);
+
+    [HttpPut("tenants/{id:guid}/industry-features/{key}")]
+    public async Task<IActionResult> SetIndustryFeature(Guid id, string key, [FromBody] SetIndustryFeatureDto dto)
+    {
+        if (ForbidIfNotSuperAdmin() is { } err) return err;
+        var feature = IndustryFeatures.Get(key);
+        if (feature == null || !feature.HasSwitch) return NotFound(new { message = "Diese Funktion lässt sich nicht schalten." });
+
+        var tenant = await _db.Tenants.Include(t => t.Subscription).FirstOrDefaultAsync(t => t.Id == id);
+        if (tenant == null) return NotFound();
+        var settings = await _db.TenantSettings.FirstOrDefaultAsync(s => s.TenantId == id);
+        if (settings == null) return NotFound();
+
+        if (dto.Enabled)
+        {
+            if (!feature.Industries.Contains(tenant.IndustryType))
+                return BadRequest(new { message = $"„{feature.Label}“ gibt es nicht für diese Branche." });
+            if (!feature.PlanAllowed(tenant.Subscription?.Plan ?? SubscriptionPlan.Trial))
+                return BadRequest(new { message = $"„{feature.Label}“ ist im aktuellen Tarif nicht enthalten ({feature.PlanLabel})." });
+        }
+
+        IndustryFeatures.SetSwitch(settings, key, dto.Enabled, DateTime.UtcNow);
+        settings.UpdatedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        await _audit.LogAsync($"{key}.{(dto.Enabled ? "enabled" : "disabled")}", "TenantSettings", settings.Id.ToString(),
+            $"{feature.Label} durch SuperAdmin {(dto.Enabled ? "eingeschaltet" : "ausgeschaltet")}", id);
+
+        return await GetIndustryFeatures(id);
     }
 
     /// <summary>Upgrade or change a tenant's subscription plan.</summary>
