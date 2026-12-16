@@ -77,6 +77,12 @@ namespace GentleBook.Api.Options
                 s => s.DeleteExpiredProtocolsAsync(),
                 "30 2 * * *");
 
+            // Daily 03:30 UTC — Nails: inspiration photos 30 days after the appointment.
+            _recurringJobManager.AddOrUpdate<InspirationImageCleanupService>(
+                "inspiration-image-cleanup",
+                s => s.RunAsync(),
+                "30 3 * * *");
+
             // Daily 03:15 UTC — Tattoo-Anfragen: delete old requests and their reference images.
             _recurringJobManager.AddOrUpdate<BookingRequestCleanupService>(
                 "booking-request-cleanup",

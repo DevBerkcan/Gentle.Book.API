@@ -43,6 +43,8 @@ public class Booking
     public DateTime? AftercareSentAt { get; set; }
     /// <summary>Physio: the Verordnung this appointment counts against (plain reference).</summary>
     public Guid? PrescriptionId { get; set; }
+    /// <summary>Nails: stored file names of the customer's inspiration photos (private storage, see InspirationImageStorage).</summary>
+    public List<string> InspirationImages { get; set; } = new();
 
     /// <summary>
     /// The name as actually typed on THIS booking's form — snapshotted because CustomerId can

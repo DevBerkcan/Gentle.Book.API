@@ -352,6 +352,7 @@ public class CustomerService
         {
             booking.CustomerNotes = null;
             booking.AdminNotes = null;
+            booking.InspirationImages = new(); // folders are removed by the daily image cleanup
         }
 
         // Farbkartei: colour formulas are personal notes without a retention duty — erased too.

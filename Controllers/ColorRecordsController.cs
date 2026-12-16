@@ -30,6 +30,14 @@ public class ColorRecordsController : ControllerBase
 
     public static readonly string[] Techniques =
         { "Ansatz", "Komplettfarbe", "Strähnen", "Balayage", "Tönung", "Blondierung", "Gloss / Toner", "Sonstiges" };
+    public static readonly string[] NailTechniques =
+        { "Gel", "Acryl", "Shellac / UV-Lack", "Nagellack", "Nail Art", "French", "Babyboomer", "Sonstiges" };
+
+    private async Task<(string Industry, string[] Techniques)> KindAsync(Guid tenantId)
+    {
+        var industry = await _db.Tenants.Where(t => t.Id == tenantId).Select(t => t.IndustryType).FirstOrDefaultAsync();
+        return industry == IndustryType.Nail ? ("Nail", NailTechniques) : ("Hairdresser", Techniques);
+    }
 
     private string? Role => JwtService.GetRole(User);
     private bool IsAnyAdmin => Role is "TenantAdmin" or "SuperAdmin" or "LocationAdmin";
@@ -43,7 +51,7 @@ public class ColorRecordsController : ControllerBase
         var industry = await _db.Tenants.Where(t => t.Id == tenantId).Select(t => t.IndustryType).FirstOrDefaultAsync();
         var feature = IndustryFeatures.Get(IndustryFeatures.ColorRecords)!;
         if (!feature.Industries.Contains(industry))
-            return (tenantId, NotFound(new { message = "Die Farbkartei gibt es nur für Friseure." }));
+            return (tenantId, NotFound(new { message = "Die Farb- und Design-Kartei gibt es nur für Friseure und Nagelstudios." }));
         var plan = await RecallGate.GetPlanAsync(_db, tenantId);
         if (!feature.PlanAllowed(plan))
             return (tenantId, StatusCode(402, new
@@ -93,7 +101,8 @@ public class ColorRecordsController : ControllerBase
         if (!IsAnyAdmin) return Forbid();
         if (!await _db.Customers.AnyAsync(c => c.Id == customerId && c.TenantId == tenantId))
             return NotFound(new { message = "Kunde nicht gefunden" });
-        return Ok(new { techniques = Techniques, records = await ListForCustomerAsync(tenantId, customerId) });
+        var (kind, techniques) = await KindAsync(tenantId);
+        return Ok(new { kind, techniques, records = await ListForCustomerAsync(tenantId, customerId) });
     }
 
     [HttpGet("for-booking/{bookingId:guid}")]
@@ -103,9 +112,11 @@ public class ColorRecordsController : ControllerBase
         if (deny != null) return deny;
         var (booking, bookingDeny) = await LoadBookingAsync(tenantId, bookingId);
         if (bookingDeny != null) return bookingDeny;
+        var (kind, techniques) = await KindAsync(tenantId);
         return Ok(new
         {
-            techniques = Techniques,
+            kind,
+            techniques,
             customerId = booking!.CustomerId,
             bookingDate = booking.BookingDate.ToString("yyyy-MM-dd"),
             records = await ListForCustomerAsync(tenantId, booking.CustomerId),

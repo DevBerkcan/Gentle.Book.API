@@ -515,6 +515,10 @@ namespace GentleBook.Api.Migrations
                     b.Property<DateTime?>("HealthCheckConfirmedAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<string>("InspirationImages")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime?>("IntakeFormReminderSentAt")
                         .HasColumnType("datetime2");
 

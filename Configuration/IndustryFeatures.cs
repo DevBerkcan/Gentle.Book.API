@@ -22,6 +22,7 @@ public static class IndustryFeatures
     public const string Prescriptions = "prescriptions";
     public const string WalkIn = "walk_in";
     public const string TattooRequests = "tattoo_requests";
+    public const string InspirationPhotos = "inspiration_photos";
 
     public sealed record Feature(
         string Key,
@@ -48,9 +49,9 @@ public static class IndustryFeatures
             new[] { IndustryType.Beauty, IndustryType.Hairdresser, IndustryType.Nail, IndustryType.Barbershop, IndustryType.Tattoo, IndustryType.Massage },
             "Agency, Testphase",
             p => AgencyFeatureGate.ValidateNonAiForPlan(p) == null, HasSwitch: false),
-        new Feature(ColorRecords, "Farbkartei",
-            "Farbrezepturen pro Kundin: Technik, Marke, Nuancen mit Mengen, Oxidant, Mischverhältnis, Einwirkzeit, Ergebnis – mit „Letzte Rezeptur übernehmen“.",
-            new[] { IndustryType.Hairdresser }, "Pro, Agency, Testphase",
+        new Feature(ColorRecords, "Farb- & Design-Kartei",
+            "Friseur: Farbrezepturen (Nuancen, Oxidant, Einwirkzeit …). Nails: Designs (Technik, Farben, Form/Länge). Mit „Letzte übernehmen“.",
+            new[] { IndustryType.Hairdresser, IndustryType.Nail }, "Pro, Agency, Testphase",
             p => p is SubscriptionPlan.Trial or SubscriptionPlan.Professional or SubscriptionPlan.Agency, HasSwitch: false),
         new Feature(HairLengthPricing, "Preis & Dauer nach Haarlänge",
             "Pro Leistung Preis und Dauer für kurze, mittellange und lange Haare; Kundinnen wählen ihre Haarlänge bei der Online-Buchung.",
@@ -80,6 +81,10 @@ public static class IndustryFeatures
             "Kundinnen schicken Motividee, Körperstelle, Größe und Referenzbilder; das Studio antwortet mit Preisrahmen und Buchungslink.",
             new[] { IndustryType.Tattoo }, "alle Tarife",
             _ => true, HasSwitch: true),
+        new Feature(InspirationPhotos, "Inspirationsfoto bei der Buchung",
+            "Nach der Online-Buchung können Kundinnen bis zu 3 Bilder ihres Wunschdesigns hochladen; das Studio sieht sie im Termin.",
+            new[] { IndustryType.Nail }, "alle Tarife",
+            _ => true, HasSwitch: false),
     };
 
     public static Feature? Get(string key) => All.FirstOrDefault(f => f.Key == key);

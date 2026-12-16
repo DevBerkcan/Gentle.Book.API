@@ -213,6 +213,8 @@ builder.Services.AddScoped<NisvRetentionService>();
 builder.Services.AddScoped<RecallAutoSendService>();
 builder.Services.AddScoped<AftercareMailService>();
 builder.Services.AddSingleton<BookingRequestStorage>();
+builder.Services.AddSingleton<InspirationImageStorage>();
+builder.Services.AddScoped<InspirationImageCleanupService>();
 builder.Services.AddScoped<BookingRequestCleanupService>();
 builder.Services.AddScoped<GentleBook.Api.Services.AI.RecallTextGenerator>();
 builder.Services.AddScoped<GentleBook.Api.Services.AI.DictationService>();
