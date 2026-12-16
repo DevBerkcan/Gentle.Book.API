@@ -77,6 +77,12 @@ namespace GentleBook.Api.Options
                 s => s.DeleteExpiredProtocolsAsync(),
                 "30 2 * * *");
 
+            // Daily 03:15 UTC — Tattoo-Anfragen: delete old requests and their reference images.
+            _recurringJobManager.AddOrUpdate<BookingRequestCleanupService>(
+                "booking-request-cleanup",
+                s => s.RunAsync(),
+                "15 3 * * *");
+
             // Hourly — Pflegehinweise per email after completed appointments (Service.AftercareText).
             _recurringJobManager.AddOrUpdate<AftercareMailService>(
                 "aftercare-mails",

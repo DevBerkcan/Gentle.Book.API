@@ -33,6 +33,7 @@ public enum EmailType
     Recall,
     Aftercare,
     WalkInCalled,
+    BookingRequest,
 }
 
 public enum EmailStatus

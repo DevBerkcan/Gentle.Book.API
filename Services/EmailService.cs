@@ -1063,6 +1063,61 @@ Dein Abonnement verwalten: {subscriptionUrl}"
         return new RecallMailText(standardSubject, standardIntro, false);
     }
 
+    /// <summary>Tattoo-Anfrage: confirmation to the customer + notification to the studio.</summary>
+    public async Task<bool> SendBookingRequestReceivedAsync(Guid requestId)
+    {
+        var r = await _context.BookingRequests.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(x => x.Id == requestId);
+        if (r == null) return false;
+        var settings = await _context.TenantSettings.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == r.TenantId);
+        var tenantName = settings?.CompanyName ?? "Dein Studio";
+        var primaryColor = settings?.PrimaryColor ?? "#6355E4";
+        var enc = (string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+
+        var (adminEmail, adminName) = await GetTenantAdminEmailAsync(r.TenantId);
+        var details = $"Name: {r.Name}\nE-Mail: {r.Email}\nTelefon: {r.Phone ?? "–"}\nKörperstelle: {r.Placement ?? "–"}\nGröße: {r.Size ?? "–"}\nStil: {r.Style ?? "–"}\nBilder: {r.ImageFiles.Count}\n\n{r.Description}";
+        await SendInternalNotificationAsync(
+            $"Neue Anfrage: {r.Name}",
+            GetBaseEmailTemplate("Neue Anfrage", $"<p style='white-space: pre-line;'>{enc(details)}</p><p>Im Adminbereich unter „Anfragen“ siehst du die Referenzbilder und kannst antworten.</p>", tenantName, GetAbsoluteLogoUrl(settings?.LogoUrl), primaryColor),
+            details, adminEmail, adminName);
+
+        var content = $@"
+            <div class='greeting'>Hallo {enc(r.Name)},</div>
+            <p style='color: var(--text-secondary);'>danke für deine Anfrage! {enc(tenantName)} schaut sich deine Idee an und meldet sich mit einem Preisrahmen und Terminvorschlägen bei dir.</p>";
+        return await SendCustomerMailAsync(new Customer { FirstName = r.Name, LastName = "", Email = r.Email }, r.TenantId, EmailType.BookingRequest,
+            $"Deine Anfrage bei {tenantName}",
+            GetBaseEmailTemplate("Anfrage erhalten", content, tenantName, GetAbsoluteLogoUrl(settings?.LogoUrl), primaryColor),
+            $"Hallo {r.Name},\n\ndanke für deine Anfrage! {tenantName} meldet sich mit einem Preisrahmen und Terminvorschlägen bei dir.",
+            unsubscribeUrl: null);
+    }
+
+    /// <summary>Tattoo-Anfrage: the studio's answer (text, price range, optional booking link).</summary>
+    public async Task<bool> SendBookingRequestReplyAsync(Guid requestId, bool includeBookingLink)
+    {
+        var r = await _context.BookingRequests.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(x => x.Id == requestId);
+        if (r == null || string.IsNullOrWhiteSpace(r.Reply)) return false;
+        var settings = await _context.TenantSettings.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == r.TenantId);
+        var slug = await _context.Tenants.IgnoreQueryFilters().Where(t => t.Id == r.TenantId).Select(t => t.Slug).FirstOrDefaultAsync();
+        var tenantName = settings?.CompanyName ?? "Dein Studio";
+        var primaryColor = settings?.PrimaryColor ?? "#6355E4";
+        var enc = (string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+        var currency = settings?.DefaultCurrency == "CHF" ? "CHF" : "€";
+        var price = r.PriceFrom != null || r.PriceTo != null
+            ? r.PriceFrom != null && r.PriceTo != null && r.PriceFrom != r.PriceTo ? $"{r.PriceFrom:0.##}–{r.PriceTo:0.##} {currency}" : $"{(r.PriceFrom ?? r.PriceTo):0.##} {currency}"
+            : null;
+        var bookingUrl = includeBookingLink && slug != null ? $"{FrontendUrl.TrimEnd('/')}/booking/{slug}" : null;
+
+        var content = $@"
+            <div class='greeting'>Hallo {enc(r.Name)},</div>
+            <p style='color: var(--text-secondary); white-space: pre-line;'>{enc(r.Reply)}</p>
+            {(price != null ? $"<p style='font-weight: 600;'>Preisrahmen: {enc(price)}</p>" : "")}
+            {(bookingUrl != null ? $@"<div class='cancel-section'><a href='{bookingUrl}' style='display: inline-block; background: linear-gradient(135deg, {primaryColor} 0%, {DarkenHex(primaryColor)} 100%); color: #ffffff; text-decoration: none; padding: 14px 32px; border-radius: 40px; font-weight: 600; font-size: 16px;'>Termin buchen</a></div>" : "")}";
+        var text = $"Hallo {r.Name},\n\n{r.Reply}" + (price != null ? $"\n\nPreisrahmen: {price}" : "") + (bookingUrl != null ? $"\n\nTermin buchen: {bookingUrl}" : "");
+        return await SendCustomerMailAsync(new Customer { FirstName = r.Name, LastName = "", Email = r.Email }, r.TenantId, EmailType.BookingRequest,
+            $"Antwort auf deine Anfrage bei {tenantName}",
+            GetBaseEmailTemplate("Antwort auf deine Anfrage", content, tenantName, GetAbsoluteLogoUrl(settings?.LogoUrl), primaryColor),
+            text, unsubscribeUrl: null);
+    }
+
     /// <summary>Walk-in: "Du bist dran" when the shop calls the customer up (only if an email was given).</summary>
     public async Task<bool> SendWalkInCalledAsync(Guid entryId)
     {

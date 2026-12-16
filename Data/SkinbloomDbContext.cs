@@ -90,6 +90,7 @@ public class GentleBookDbContext : DbContext
     public DbSet<ColorRecord> ColorRecords { get; set; }
     public DbSet<Prescription> Prescriptions { get; set; }
     public DbSet<WalkInEntry> WalkInEntries { get; set; }
+    public DbSet<BookingRequest> BookingRequests { get; set; }
     public DbSet<NisvTreatmentRecord> NisvTreatmentRecords { get; set; }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -149,6 +150,7 @@ public class GentleBookDbContext : DbContext
         modelBuilder.Entity<ColorRecord>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<Prescription>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<WalkInEntry>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<BookingRequest>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvDevice>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvDeviceLogEntry>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvConsultation>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
@@ -704,6 +706,26 @@ public class GentleBookDbContext : DbContext
             entity.HasOne(e => e.Device).WithMany(d => d.LogEntries).HasForeignKey(e => e.DeviceId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
         });
+
+        // ── Anfragen (Tattoo) ──────────────────────────────────
+        modelBuilder.Entity<BookingRequest>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(200);
+            entity.Property(e => e.Email).IsRequired().HasMaxLength(255);
+            entity.Property(e => e.Phone).HasMaxLength(50);
+            entity.Property(e => e.Description).IsRequired().HasMaxLength(4000);
+            entity.Property(e => e.Placement).HasMaxLength(200);
+            entity.Property(e => e.Size).HasMaxLength(100);
+            entity.Property(e => e.Style).HasMaxLength(100);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.Reply).HasMaxLength(4000);
+            entity.Property(e => e.PriceFrom).HasPrecision(10, 2);
+            entity.Property(e => e.PriceTo).HasPrecision(10, 2);
+            entity.HasIndex(e => new { e.TenantId, e.Status, e.CreatedAt });
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TenantSettings>().Property(e => e.RequestsEnabled).HasDefaultValue(false);
 
         // ── Walk-in-Warteschlange (Barbershop) ─────────────────
         modelBuilder.Entity<WalkInEntry>(entity =>

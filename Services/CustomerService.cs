@@ -324,6 +324,14 @@ public class CustomerService
         if (customer == null)
             throw new ArgumentException("Kunde nicht gefunden");
 
+        // Tattoo-Anfragen of this person (matched by email) — the images are removed by the daily cleanup.
+        if (!string.IsNullOrWhiteSpace(customer.Email))
+        {
+            var email = customer.Email.Trim();
+            _context.BookingRequests.RemoveRange(await _context.BookingRequests
+                .Where(r => r.TenantId == customer.TenantId && r.Email == email).ToListAsync());
+        }
+
         customer.FirstName = "Gelöschter";
         customer.LastName = "Kunde";
         customer.Email = null;

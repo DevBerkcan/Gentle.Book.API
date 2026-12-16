@@ -21,6 +21,7 @@ public static class IndustryFeatures
     public const string HealthQuestions = "health_questions";
     public const string Prescriptions = "prescriptions";
     public const string WalkIn = "walk_in";
+    public const string TattooRequests = "tattoo_requests";
 
     public sealed record Feature(
         string Key,
@@ -75,6 +76,10 @@ public static class IndustryFeatures
             "Kunden ohne Termin setzen sich online oder am Tablet im Laden auf die Liste und sehen Position und Wartezeit; der Shop ruft sie auf.",
             new[] { IndustryType.Barbershop }, "alle Tarife",
             _ => true, HasSwitch: true),
+        new Feature(TattooRequests, "Anfragen mit Referenzbildern",
+            "Kundinnen schicken Motividee, Körperstelle, Größe und Referenzbilder; das Studio antwortet mit Preisrahmen und Buchungslink.",
+            new[] { IndustryType.Tattoo }, "alle Tarife",
+            _ => true, HasSwitch: true),
     };
 
     public static Feature? Get(string key) => All.FirstOrDefault(f => f.Key == key);
@@ -87,6 +92,7 @@ public static class IndustryFeatures
         Nisv => settings?.NisvEnabled == true,
         Dictation => settings?.AiDictationEnabled == true,
         WalkIn => settings?.WalkInEnabled == true,
+        TattooRequests => settings?.RequestsEnabled == true,
         _ => null,
     };
 
@@ -105,6 +111,9 @@ public static class IndustryFeatures
                 return true;
             case WalkIn:
                 settings.WalkInEnabled = enabled;
+                return true;
+            case TattooRequests:
+                settings.RequestsEnabled = enabled;
                 return true;
             default:
                 return false;
