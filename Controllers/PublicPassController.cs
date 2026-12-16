@@ -143,8 +143,32 @@ public class PublicPassController : ControllerBase
             };
         }
 
+        // ── "Wie immer" buchen: same service with the same person as last time ──
+        object? asUsual = null;
+        if (canBook)
+        {
+            var last = await _db.Bookings.IgnoreQueryFilters().AsNoTracking()
+                .Where(b => b.CustomerId == customer.Id && b.TenantId == tenantId && b.Status == BookingStatus.Completed
+                            && b.Service.IsActive)
+                .OrderByDescending(b => b.BookingDate).ThenByDescending(b => b.StartTime)
+                .Select(b => new
+                {
+                    b.ServiceId, ServiceName = b.Service.Name, b.EmployeeId,
+                    EmployeeName = b.Employee != null && b.Employee.IsActive ? b.Employee.Name : null,
+                })
+                .FirstOrDefaultAsync();
+            if (last != null)
+                asUsual = new
+                {
+                    serviceName = last.ServiceName,
+                    employeeName = last.EmployeeName,
+                    path = $"/booking/{tenant.Slug}/book?serviceId={last.ServiceId}" + (last.EmployeeName != null ? $"&employeeId={last.EmployeeId}" : ""),
+                };
+        }
+
         return Ok(new
         {
+            asUsual,
             studio = new
             {
                 name = settings?.CompanyName ?? tenant.Name,

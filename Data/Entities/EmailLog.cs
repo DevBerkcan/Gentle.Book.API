@@ -32,6 +32,7 @@ public enum EmailType
     MarketingConsentConfirmation,
     Recall,
     Aftercare,
+    WalkInCalled,
 }
 
 public enum EmailStatus

@@ -89,6 +89,7 @@ public class GentleBookDbContext : DbContext
     public DbSet<NisvConsultation> NisvConsultations { get; set; }
     public DbSet<ColorRecord> ColorRecords { get; set; }
     public DbSet<Prescription> Prescriptions { get; set; }
+    public DbSet<WalkInEntry> WalkInEntries { get; set; }
     public DbSet<NisvTreatmentRecord> NisvTreatmentRecords { get; set; }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -147,6 +148,7 @@ public class GentleBookDbContext : DbContext
         modelBuilder.Entity<NisvQualification>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<ColorRecord>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<Prescription>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<WalkInEntry>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvDevice>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvDeviceLogEntry>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvConsultation>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
@@ -702,6 +704,22 @@ public class GentleBookDbContext : DbContext
             entity.HasOne(e => e.Device).WithMany(d => d.LogEntries).HasForeignKey(e => e.DeviceId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
         });
+
+        // ── Walk-in-Warteschlange (Barbershop) ─────────────────
+        modelBuilder.Entity<WalkInEntry>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Phone).HasMaxLength(50);
+            entity.Property(e => e.Email).HasMaxLength(255);
+            entity.Property(e => e.Token).IsRequired().HasMaxLength(64);
+            entity.Property(e => e.Status).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.Source).IsRequired().HasMaxLength(20);
+            entity.HasIndex(e => e.Token).IsUnique();
+            entity.HasIndex(e => new { e.TenantId, e.CreatedAt });
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<TenantSettings>().Property(e => e.WalkInEnabled).HasDefaultValue(false);
 
         // ── Verordnungen (Physio) ───────────────────────────────
         modelBuilder.Entity<Prescription>(entity =>

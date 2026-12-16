@@ -20,6 +20,7 @@ public static class IndustryFeatures
     public const string FollowUpRule = "follow_up_rule";
     public const string HealthQuestions = "health_questions";
     public const string Prescriptions = "prescriptions";
+    public const string WalkIn = "walk_in";
 
     public sealed record Feature(
         string Key,
@@ -70,6 +71,10 @@ public static class IndustryFeatures
             "Heilmittelverordnungen pro Patient (Einheiten, Frequenz, Behandlungsbeginn) mit Restzähler; Serientermine im Rhythmus in einem Schritt buchen; Kasse/privat pro Patient.",
             new[] { IndustryType.Physio }, "alle Tarife",
             _ => true, HasSwitch: false),
+        new Feature(WalkIn, "Walk-in-Warteschlange",
+            "Kunden ohne Termin setzen sich online oder am Tablet im Laden auf die Liste und sehen Position und Wartezeit; der Shop ruft sie auf.",
+            new[] { IndustryType.Barbershop }, "alle Tarife",
+            _ => true, HasSwitch: true),
     };
 
     public static Feature? Get(string key) => All.FirstOrDefault(f => f.Key == key);
@@ -81,6 +86,7 @@ public static class IndustryFeatures
     {
         Nisv => settings?.NisvEnabled == true,
         Dictation => settings?.AiDictationEnabled == true,
+        WalkIn => settings?.WalkInEnabled == true,
         _ => null,
     };
 
@@ -96,6 +102,9 @@ public static class IndustryFeatures
             case Dictation:
                 settings.AiDictationEnabled = enabled;
                 if (enabled) settings.AiDictationEnabledAt = nowUtc;
+                return true;
+            case WalkIn:
+                settings.WalkInEnabled = enabled;
                 return true;
             default:
                 return false;

@@ -1063,6 +1063,26 @@ Dein Abonnement verwalten: {subscriptionUrl}"
         return new RecallMailText(standardSubject, standardIntro, false);
     }
 
+    /// <summary>Walk-in: "Du bist dran" when the shop calls the customer up (only if an email was given).</summary>
+    public async Task<bool> SendWalkInCalledAsync(Guid entryId)
+    {
+        var entry = await _context.WalkInEntries.IgnoreQueryFilters().AsNoTracking().FirstOrDefaultAsync(w => w.Id == entryId);
+        if (entry == null || string.IsNullOrWhiteSpace(entry.Email) || entry.Status != "Called") return false;
+        var settings = await _context.TenantSettings.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == entry.TenantId);
+        var tenantName = settings?.CompanyName ?? "Dein Barbershop";
+        var primaryColor = settings?.PrimaryColor ?? "#6355E4";
+        var enc = (string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+        var content = $@"
+            <div class='greeting'>Hey {enc(entry.Name)},</div>
+            <p style='color: var(--text-secondary); font-size: 18px; font-weight: 600;'>du bist jetzt dran – bitte komm in den Laden.</p>";
+        var recipient = new Customer { FirstName = entry.Name, LastName = "", Email = entry.Email };
+        return await SendCustomerMailAsync(recipient, entry.TenantId, EmailType.WalkInCalled,
+            $"Du bist dran bei {tenantName}",
+            GetBaseEmailTemplate("Du bist dran", content, tenantName, GetAbsoluteLogoUrl(settings?.LogoUrl), primaryColor),
+            $"Hey {entry.Name},\n\ndu bist jetzt dran bei {tenantName} – bitte komm in den Laden.",
+            unsubscribeUrl: null);
+    }
+
     /// <summary>Pflegehinweise after a completed appointment (Service.AftercareText). Queued by AftercareMailService.</summary>
     public async Task<bool> SendAftercareEmailAsync(Guid bookingId)
     {
