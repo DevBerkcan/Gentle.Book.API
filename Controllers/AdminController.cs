@@ -238,10 +238,10 @@ public class AdminController : ControllerBase
             _logger.LogWarning(ex, "Invalid manual booking request");
             return BadRequest(new { message = ex.Message });
         }
-        catch (MinIntervalViolationException ex)
+        catch (BookingRuleException ex)
         {
             // The calendar offers "Trotzdem buchen" to admins (canOverride) and resends with OverrideMinInterval.
-            return Conflict(new { message = ex.Message, code = "min_interval", canOverride = !GetEmployeeScope().HasValue });
+            return Conflict(new { message = ex.Message, code = ex.Code, canOverride = !GetEmployeeScope().HasValue });
         }
         catch (InvalidOperationException ex)
         {

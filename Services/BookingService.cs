@@ -171,6 +171,9 @@ public class BookingService
         // A brand-new customer has no history (her Id isn't in the database yet), so this is a no-op for her.
         var intervalError = await MinIntervalRules.ValidateAsync(_context, tenantId, service, customer.Id, bookingDate);
         if (intervalError != null) throw new InvalidOperationException(intervalError);
+        // Nails: "Auffüllen" only within the follow-up window after the last Modellage.
+        var followUpError = await FollowUpRules.ValidateAsync(_context, tenantId, service, customer.Id, bookingDate);
+        if (followUpError != null) throw new InvalidOperationException(followUpError);
 
         // 7. Resolve employee (optional) — must belong to the same tenant as the service
         Employee? employee = null;

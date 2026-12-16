@@ -30,6 +30,11 @@ public class Service
 
     /// <summary>Beauty: minimum days between two bookings of this service for the same customer (MinIntervalRules); null = no rule.</summary>
     public int? MinIntervalDays { get; set; }
+
+    /// <summary>Nails: "Auffüllen"-type service — only bookable within this many days after one of
+    /// FollowUpOfServiceIds (or itself). Null = no rule. See FollowUpRules.</summary>
+    public int? FollowUpMaxDays { get; set; }
+    public List<Guid> FollowUpOfServiceIds { get; set; } = new();
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

@@ -17,6 +17,7 @@ public static class IndustryFeatures
     public const string ColorRecords = "color_records";
     public const string HairLengthPricing = "hair_length_pricing";
     public const string MinInterval = "min_interval";
+    public const string FollowUpRule = "follow_up_rule";
 
     public sealed record Feature(
         string Key,
@@ -54,6 +55,10 @@ public static class IndustryFeatures
         new Feature(MinInterval, "Mindestabstand zwischen Behandlungen",
             "Pro Leistung ein Mindestabstand in Tagen (z. B. Laser 28 Tage); zu frühe Online-Buchungen werden abgelehnt, im Kalender gibt es eine Warnung.",
             new[] { IndustryType.Beauty }, "alle Tarife",
+            _ => true, HasSwitch: false),
+        new Feature(FollowUpRule, "Auffüll-Regel",
+            "Leistungen wie „Auffüllen“ nur innerhalb von z. B. 4 Wochen nach der letzten Modellage buchbar – danach muss „Neumodellage“ gebucht werden.",
+            new[] { IndustryType.Nail }, "alle Tarife",
             _ => true, HasSwitch: false),
     };
 

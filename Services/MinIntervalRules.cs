@@ -5,10 +5,20 @@ using Microsoft.EntityFrameworkCore;
 
 namespace GentleBook.Api.Services;
 
-/// <summary>Thrown when a booking breaks a service's minimum interval; admins may override it (manual booking).</summary>
-public class MinIntervalViolationException : InvalidOperationException
+/// <summary>
+/// A booking rule an admin may consciously override in a manual booking (minimum interval,
+/// follow-up rule …). AdminController returns 409 with this Code and canOverride=true for admins.
+/// </summary>
+public class BookingRuleException : InvalidOperationException
 {
-    public MinIntervalViolationException(string message) : base(message) { }
+    public string Code { get; }
+    public BookingRuleException(string code, string message) : base(message) => Code = code;
+}
+
+/// <summary>Thrown when a booking breaks a service's minimum interval.</summary>
+public class MinIntervalViolationException : BookingRuleException
+{
+    public MinIntervalViolationException(string message) : base("min_interval", message) { }
 }
 
 /// <summary>

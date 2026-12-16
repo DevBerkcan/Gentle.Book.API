@@ -135,6 +135,8 @@ public class ManualBookingService
         {
             var intervalError = await MinIntervalRules.ValidateAsync(_context, tenantId, service, customer.Id, bookingDate);
             if (intervalError != null) throw new MinIntervalViolationException(intervalError);
+            var followUpError = await FollowUpRules.ValidateAsync(_context, tenantId, service, customer.Id, bookingDate);
+            if (followUpError != null) throw new FollowUpViolationException(followUpError);
         }
 
         // Create booking

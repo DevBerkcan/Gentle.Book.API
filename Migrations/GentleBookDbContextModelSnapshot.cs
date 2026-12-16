@@ -2532,6 +2532,13 @@ namespace GentleBook.Api.Migrations
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
+                    b.Property<int?>("FollowUpMaxDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FollowUpOfServiceIds")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("HairLengthPricing")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
