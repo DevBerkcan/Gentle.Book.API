@@ -159,8 +159,8 @@ public class AvailabilityService
                 !TimeOnly.TryParse(slot.EndTime, out var end))
                 return slot;
 
-            var reservation = reservations.FirstOrDefault(r =>
-                r.ReservedStartTime == start && r.ReservedEndTime == end);
+            // Matched by start time only: the slot's end depends on the requested hair length.
+            var reservation = reservations.FirstOrDefault(r => r.ReservedStartTime == start);
             var belongsToCaller = reservation == null ||
                 string.Equals(reservation.ReservationToken, waitlistToken, StringComparison.Ordinal);
 

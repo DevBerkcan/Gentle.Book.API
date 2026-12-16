@@ -111,7 +111,8 @@ public class BookingService
             w.Status == WaitlistStatus.Notified &&
             w.ReservationExpiresAt > DateTime.UtcNow &&
             w.ReservedStartTime == startTime &&
-            w.ReservedEndTime == endTime &&
+            // Not the end time: with hair-length pricing the booked duration can differ from the
+            // reserved one (e.g. long hair), it is still the same reserved appointment.
             w.ReservedEmployeeId == dto.EmployeeId);
 
         if (activeReservation != null &&

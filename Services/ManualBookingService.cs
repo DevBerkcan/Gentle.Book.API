@@ -90,7 +90,6 @@ public class ManualBookingService
             w.PreferredDate == bookingDate &&
             w.ReservedEmployeeId == dto.EmployeeId &&
             w.ReservedStartTime == startTime &&
-            w.ReservedEndTime == endTime &&
             w.Status == WaitlistStatus.Notified &&
             w.ReservationExpiresAt > DateTime.UtcNow);
         if (isReservedForWaitlist)
