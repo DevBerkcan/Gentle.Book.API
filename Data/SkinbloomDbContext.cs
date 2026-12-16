@@ -88,6 +88,7 @@ public class GentleBookDbContext : DbContext
     public DbSet<NisvDeviceLogEntry> NisvDeviceLogEntries { get; set; }
     public DbSet<NisvConsultation> NisvConsultations { get; set; }
     public DbSet<ColorRecord> ColorRecords { get; set; }
+    public DbSet<Prescription> Prescriptions { get; set; }
     public DbSet<NisvTreatmentRecord> NisvTreatmentRecords { get; set; }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -145,6 +146,7 @@ public class GentleBookDbContext : DbContext
         modelBuilder.Entity<Referral>().HasQueryFilter(r => CurrentTenantId == null || r.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvQualification>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<ColorRecord>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Prescription>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvDevice>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvDeviceLogEntry>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvConsultation>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
@@ -700,6 +702,22 @@ public class GentleBookDbContext : DbContext
             entity.HasOne(e => e.Device).WithMany(d => d.LogEntries).HasForeignKey(e => e.DeviceId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
         });
+
+        // ── Verordnungen (Physio) ───────────────────────────────
+        modelBuilder.Entity<Prescription>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Physician).HasMaxLength(200);
+            entity.Property(e => e.Remedy).IsRequired().HasMaxLength(100);
+            entity.Property(e => e.Frequency).HasMaxLength(50);
+            entity.Property(e => e.PayerType).IsRequired().HasMaxLength(20);
+            entity.Property(e => e.Notes).HasMaxLength(1000);
+            entity.HasIndex(e => new { e.TenantId, e.CustomerId });
+            entity.HasOne(e => e.Customer).WithMany().HasForeignKey(e => e.CustomerId).OnDelete(DeleteBehavior.Cascade);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
+        });
+        modelBuilder.Entity<Booking>().HasIndex(e => e.PrescriptionId);
+        modelBuilder.Entity<Customer>().Property(e => e.InsuranceType).HasMaxLength(20);
 
         // ── Farbkartei (Friseur) ───────────────────────────────
         modelBuilder.Entity<ColorRecord>(entity =>

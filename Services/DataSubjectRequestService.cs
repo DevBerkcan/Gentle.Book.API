@@ -137,6 +137,10 @@ public class DataSubjectRequestService
             Bookings = bookings,
             EmployeeNotes = employeeNotes,
             Nisv = nisv,
+            Prescriptions = await _db.Prescriptions.IgnoreQueryFilters().AsNoTracking()
+                .Where(x => x.TenantId == tenantId)
+                .Select(x => new { x.Id, x.CustomerId, x.IssuedOn, x.StartBy, x.Physician, x.Remedy, x.ServiceId, x.Units, x.Frequency, x.PayerType, x.Notes, x.ClosedAt })
+                .ToListAsync(),
             ColorRecords = await _db.ColorRecords.IgnoreQueryFilters().AsNoTracking()
                 .Where(x => x.TenantId == tenantId)
                 .OrderBy(x => x.CustomerId).ThenBy(x => x.AppliedOn)

@@ -19,6 +19,7 @@ public static class IndustryFeatures
     public const string MinInterval = "min_interval";
     public const string FollowUpRule = "follow_up_rule";
     public const string HealthQuestions = "health_questions";
+    public const string Prescriptions = "prescriptions";
 
     public sealed record Feature(
         string Key,
@@ -64,6 +65,10 @@ public static class IndustryFeatures
         new Feature(HealthQuestions, "Gesundheitsfragen vor der Buchung",
             "Pro Leistung Ja/Nein-Fragen (z. B. Schwangerschaft, Sonnenbrand, Medikamente); bei einem „Ja“ ist vorher eine Rücksprache mit dem Studio nötig statt der Online-Buchung.",
             new[] { IndustryType.Beauty }, "alle Tarife",
+            _ => true, HasSwitch: false),
+        new Feature(Prescriptions, "Verordnungen & Serientermine",
+            "Heilmittelverordnungen pro Patient (Einheiten, Frequenz, Behandlungsbeginn) mit Restzähler; Serientermine im Rhythmus in einem Schritt buchen; Kasse/privat pro Patient.",
+            new[] { IndustryType.Physio }, "alle Tarife",
             _ => true, HasSwitch: false),
     };
 

@@ -411,6 +411,10 @@ public class CustomerService
                     customer.LastRecallSentAt,
                 },
             },
+            Prescriptions = await _context.Prescriptions.AsNoTracking()
+                .Where(r => r.CustomerId == customer.Id)
+                .Select(r => new { r.IssuedOn, r.StartBy, r.Physician, r.Remedy, r.Units, r.Frequency, r.PayerType, r.Notes, r.ClosedAt })
+                .ToListAsync(),
             ColorRecords = await _context.ColorRecords.AsNoTracking()
                 .Where(r => r.CustomerId == customer.Id)
                 .OrderByDescending(r => r.AppliedOn)

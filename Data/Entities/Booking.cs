@@ -41,6 +41,8 @@ public class Booking
     public DateTime? AgeConfirmedAt { get; set; }
     /// <summary>When the aftercare email (Service.AftercareText) was sent — prevents sending twice.</summary>
     public DateTime? AftercareSentAt { get; set; }
+    /// <summary>Physio: the Verordnung this appointment counts against (plain reference).</summary>
+    public Guid? PrescriptionId { get; set; }
 
     /// <summary>
     /// The name as actually typed on THIS booking's form — snapshotted because CustomerId can
