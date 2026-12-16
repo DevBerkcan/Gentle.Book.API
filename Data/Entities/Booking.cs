@@ -37,6 +37,10 @@ public class Booking
     /// <summary>Beauty: when the customer confirmed online that none of the service's health questions
     /// apply (all "Nein"). Individual answers are deliberately not stored.</summary>
     public DateTime? HealthCheckConfirmedAt { get; set; }
+    /// <summary>When the customer confirmed the service's minimum age online.</summary>
+    public DateTime? AgeConfirmedAt { get; set; }
+    /// <summary>When the aftercare email (Service.AftercareText) was sent — prevents sending twice.</summary>
+    public DateTime? AftercareSentAt { get; set; }
 
     /// <summary>
     /// The name as actually typed on THIS booking's form — snapshotted because CustomerId can

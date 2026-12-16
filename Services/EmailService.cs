@@ -1063,6 +1063,36 @@ Dein Abonnement verwalten: {subscriptionUrl}"
         return new RecallMailText(standardSubject, standardIntro, false);
     }
 
+    /// <summary>Pflegehinweise after a completed appointment (Service.AftercareText). Queued by AftercareMailService.</summary>
+    public async Task<bool> SendAftercareEmailAsync(Guid bookingId)
+    {
+        var booking = await _context.Bookings.IgnoreQueryFilters()
+            .Include(b => b.Customer).Include(b => b.Service)
+            .FirstOrDefaultAsync(b => b.Id == bookingId);
+        if (booking?.Customer == null || string.IsNullOrWhiteSpace(booking.Customer.Email) || string.IsNullOrWhiteSpace(booking.Service?.AftercareText))
+            return false;
+
+        var settings = await _context.TenantSettings.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == booking.TenantId);
+        var tenantName = settings?.CompanyName ?? "Ihr Studio";
+        var primaryColor = settings?.PrimaryColor ?? "#6355E4";
+        var enc = (string? v) => System.Net.WebUtility.HtmlEncode(v ?? "");
+        var text = booking.Service.AftercareText!.Trim();
+
+        var content = $@"
+            <div class='greeting'>Hallo {enc(booking.Customer.FirstName)},</div>
+            <p style='color: var(--text-secondary); margin-bottom: 16px;'>
+                danke für Ihren Besuch! Damit das Ergebnis Ihrer Behandlung „{enc(booking.Service.Name)}“ optimal wird, hier unsere Pflegehinweise:
+            </p>
+            <div style='background: #f8f9fa; border-left: 4px solid {primaryColor}; padding: 16px; border-radius: 8px; white-space: pre-line; color: #1e293b;'>{enc(text)}</div>
+            <p style='color: var(--text-secondary); margin-top: 16px;'>Bei Fragen melden Sie sich gern{(string.IsNullOrWhiteSpace(settings?.Phone) ? "" : $" unter {enc(settings!.Phone)}")}.</p>";
+
+        return await SendCustomerMailAsync(booking.Customer, booking.TenantId, EmailType.Aftercare,
+            $"Pflegehinweise zu Ihrer Behandlung bei {tenantName}",
+            GetBaseEmailTemplate("Pflegehinweise", content, tenantName, GetAbsoluteLogoUrl(settings?.LogoUrl), primaryColor),
+            $"Hallo {booking.Customer.FirstName},\n\ndanke für Ihren Besuch! Pflegehinweise zu „{booking.Service.Name}“:\n\n{text}",
+            unsubscribeUrl: null);
+    }
+
     private async Task<bool> SendCustomerMailAsync(Customer customer, Guid tenantId, EmailType type, string subject, string html, string text, string? unsubscribeUrl)
     {
         var settings = await _context.TenantSettings.AsNoTracking().FirstOrDefaultAsync(x => x.TenantId == tenantId);

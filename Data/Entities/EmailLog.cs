@@ -31,6 +31,7 @@ public enum EmailType
     IntakeFormReminder,
     MarketingConsentConfirmation,
     Recall,
+    Aftercare,
 }
 
 public enum EmailStatus

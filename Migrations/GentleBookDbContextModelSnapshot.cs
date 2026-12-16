@@ -467,6 +467,12 @@ namespace GentleBook.Api.Migrations
                     b.Property<string>("AdminNotes")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("AftercareSentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("AgeConfirmedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateOnly>("BookingDate")
                         .HasColumnType("date");
 
@@ -2504,6 +2510,10 @@ namespace GentleBook.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AftercareText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<int>("BufferTimeMinutes")
                         .HasColumnType("int");
 
@@ -2562,6 +2572,9 @@ namespace GentleBook.Api.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int?>("MinIntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinimumAge")
                         .HasColumnType("int");
 
                     b.Property<string>("Name")

@@ -104,6 +104,10 @@ public class BookingService
             healthCheckConfirmedAt = DateTime.UtcNow;
         }
 
+        // 2c''. Minimum age (e.g. tattoos 18+): the customer has to confirm it.
+        if (service.MinimumAge is > 0 && !dto.AgeConfirmed)
+            throw new InvalidOperationException($"Für „{service.Name}“ musst du mindestens {service.MinimumAge} Jahre alt sein. Bitte bestätige das bei der Buchung.");
+
         // 2d. NiSV: a NiSV treatment may only be booked with staff holding a valid Fachkunde.
         var nisvError = await NisvRules.ValidateEmployeeForBookingAsync(_context, tenantId, service, dto.EmployeeId, bookingDate);
         if (nisvError != null)
@@ -224,6 +228,7 @@ public class BookingService
         booking.HairLength = hairLength;
         if (bookingPrice != service.Price) booking.PriceOverride = bookingPrice;
         booking.HealthCheckConfirmedAt = healthCheckConfirmedAt;
+        if (service.MinimumAge is > 0) booking.AgeConfirmedAt = DateTime.UtcNow;
         _context.Bookings.Add(booking);
 
         if (activeReservation != null)

@@ -39,6 +39,11 @@ public class Service
     /// <summary>Beauty: health questions asked before online booking (HealthQuestionRules.Catalog keys) + one own question.</summary>
     public List<string> HealthQuestionKeys { get; set; } = new();
     public string? HealthQuestionCustom { get; set; }
+
+    /// <summary>Minimum age for online booking (e.g. 18 for tattoos); the customer has to confirm it. Null = none.</summary>
+    public int? MinimumAge { get; set; }
+    /// <summary>Pflegehinweise: sent by email after the appointment was completed (AftercareMailService). Null = no mail.</summary>
+    public string? AftercareText { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 
