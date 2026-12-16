@@ -47,7 +47,7 @@ public class AdminController : ControllerBase
     {
         var employeeId = GetEmployeeScope();
         return !employeeId.HasValue || await _db.Bookings
-            .AnyAsync(b => b.Id == bookingId && b.EmployeeId == employeeId.Value);
+            .AnyAsync(b => b.Id == bookingId && (b.EmployeeId == employeeId.Value || b.SecondEmployeeId == employeeId.Value));
     }
 
     /// <summary>
@@ -323,7 +323,7 @@ public class AdminController : ControllerBase
 
         var employeeId = GetEmployeeScope();
         if (employeeId.HasValue)
-            query = query.Where(b => b.EmployeeId == employeeId.Value);
+            query = query.Where(b => b.EmployeeId == employeeId.Value || b.SecondEmployeeId == employeeId.Value);
 
         if (!string.IsNullOrEmpty(status))
             query = query.Where(b => b.Status.ToString() == status);
@@ -396,7 +396,7 @@ public class AdminController : ControllerBase
             .Where(b => b.Status == BookingStatus.Cancelled && b.CancelledAt >= cutoff);
 
         if (employeeId.HasValue)
-            cancelledQuery = cancelledQuery.Where(b => b.EmployeeId == employeeId.Value);
+            cancelledQuery = cancelledQuery.Where(b => b.EmployeeId == employeeId.Value || b.SecondEmployeeId == employeeId.Value);
 
         var cancelled = await cancelledQuery
             .OrderByDescending(b => b.CancelledAt)

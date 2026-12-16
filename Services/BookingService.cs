@@ -143,6 +143,12 @@ public class BookingService
         if (!isSlotAvailable)
             throw new InvalidOperationException("Dieser Zeitslot ist bereits gebucht");
 
+        // Rooms / beds and Partnermassage (ResourceRules) — assigned below.
+        var (roomNeeded, resourceId) = await ResourceRules.FindFreeResourceAsync(_context, tenantId, service, bookingDate, startTime, endTime);
+        var (staffNeeded, primaryStaff, secondStaff) = await ResourceRules.FindStaffAsync(_context, tenantId, service, bookingDate, startTime, endTime, dto.EmployeeId);
+        var resourceError = ResourceRules.MissingMessage(roomNeeded, resourceId, staffNeeded, secondStaff);
+        if (resourceError != null) throw new InvalidOperationException(resourceError);
+
         var bookingDateTime = bookingDate.ToDateTime(startTime);
 
         // 4. Check max advance booking days
@@ -228,6 +234,9 @@ public class BookingService
         booking.HairLength = hairLength;
         if (bookingPrice != service.Price) booking.PriceOverride = bookingPrice;
         booking.HealthCheckConfirmedAt = healthCheckConfirmedAt;
+        booking.ResourceId = resourceId;
+        booking.SecondEmployeeId = secondStaff;
+        if (staffNeeded && booking.EmployeeId == null) booking.EmployeeId = primaryStaff;
         if (service.MinimumAge is > 0) booking.AgeConfirmedAt = DateTime.UtcNow;
         _context.Bookings.Add(booking);
 
@@ -399,7 +408,7 @@ public class BookingService
             .AsQueryable();
 
         if (employeeId.HasValue)
-            query = query.Where(b => b.EmployeeId == employeeId.Value);
+            query = query.Where(b => b.EmployeeId == employeeId.Value || b.SecondEmployeeId == employeeId.Value);
 
         if (fromDate.HasValue)
             query = query.Where(b => b.BookingDate >= fromDate.Value);
@@ -551,7 +560,7 @@ public class BookingService
                 .AnyAsync(b =>
                     b.TenantId == tenantId &&
                     b.BookingDate == date &&
-                    b.EmployeeId == employeeId.Value &&
+                    (b.EmployeeId == employeeId.Value || b.SecondEmployeeId == employeeId.Value) &&
                     b.Status != BookingStatus.Cancelled &&
                     b.StartTime < endTime &&
                     b.EndTime.AddMinutes(b.Service.BufferTimeMinutes) > startTime);

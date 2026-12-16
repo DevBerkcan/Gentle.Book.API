@@ -410,6 +410,7 @@ public class SubscriptionService
             // retention duty; the 30-day window + data export (BuildTenantDataExportAsync includes
             // all NiSV data) is when it takes them over. Removed before Customers/Employees
             // because NisvConsultation/NisvTreatmentRecord.CustomerId is a Restrict FK.
+            db.Resources.RemoveRange(await db.Resources.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());
             db.BookingRequests.RemoveRange(await db.BookingRequests.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());
             db.WalkInEntries.RemoveRange(await db.WalkInEntries.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());
             db.Prescriptions.RemoveRange(await db.Prescriptions.IgnoreQueryFilters().Where(x => x.TenantId == tenantId).ToListAsync());

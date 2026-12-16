@@ -111,6 +111,27 @@ public class AvailabilityService
         availableSlots = await ApplyWaitlistReservationsAsync(
             availableSlots, serviceId, date, employeeId, waitlistToken);
 
+        // Rooms / beds and Partnermassage: a free employee alone isn't enough (ResourceRules).
+        if (await ResourceRules.NeedsCheckAsync(_context, tenantId.Value, service))
+        {
+            var checkedSlots = new List<TimeSlotDto>(availableSlots.Count);
+            foreach (var slot in availableSlots)
+            {
+                if (slot.IsAvailable && TimeOnly.TryParse(slot.StartTime, out var s) && TimeOnly.TryParse(slot.EndTime, out var e))
+                {
+                    var (roomNeeded, room) = await ResourceRules.FindFreeResourceAsync(_context, tenantId.Value, service, date, s, e);
+                    var (staffNeeded, _, second) = await ResourceRules.FindStaffAsync(_context, tenantId.Value, service, date, s, e, employeeId);
+                    if (ResourceRules.MissingMessage(roomNeeded, room, staffNeeded, second) != null)
+                    {
+                        checkedSlots.Add(slot with { IsAvailable = false });
+                        continue;
+                    }
+                }
+                checkedSlots.Add(slot);
+            }
+            availableSlots = checkedSlots;
+        }
+
         // Erkläre WARUM keine Zeiten frei sind, statt nur eine leere Liste zu liefern
         string? message = null;
         if (employeeId.HasValue && availableSlots.All(s => !s.IsAvailable))
@@ -301,7 +322,7 @@ public class AvailabilityService
             .Include(b => b.Service)
             .AnyAsync(b => b.TenantId == tenantId &&
                           b.BookingDate == date &&
-                          b.EmployeeId == employeeId &&
+                          (b.EmployeeId == employeeId || b.SecondEmployeeId == employeeId) &&
                           b.Status != BookingStatus.Cancelled &&
                           b.StartTime < endTime &&
                           b.EndTime.AddMinutes(b.Service.BufferTimeMinutes) > startTime);
@@ -532,7 +553,7 @@ public class AvailabilityService
         var employeeBookings = await _context.Bookings
             .Where(b => b.TenantId == tenantId &&
                        b.BookingDate == date &&
-                       b.EmployeeId == employeeId &&
+                       (b.EmployeeId == employeeId || b.SecondEmployeeId == employeeId) &&
                        b.Status != BookingStatus.Cancelled)
             .Select(b => new { b.StartTime, b.EndTime })
             .ToListAsync();

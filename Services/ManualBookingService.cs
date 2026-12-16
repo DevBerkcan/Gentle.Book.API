@@ -100,6 +100,12 @@ public class ManualBookingService
         if (!isAvailable)
             throw new InvalidOperationException("Dieser Zeitslot ist nicht verfügbar");
 
+        // Rooms / beds and Partnermassage (ResourceRules) — hard constraints, also for admins.
+        var (roomNeeded, resourceId) = await ResourceRules.FindFreeResourceAsync(_context, tenantId, service, bookingDate, startTime, endTime);
+        var (staffNeeded, primaryStaff, secondStaff) = await ResourceRules.FindStaffAsync(_context, tenantId, service, bookingDate, startTime, endTime, dto.EmployeeId);
+        var resourceError = ResourceRules.MissingMessage(roomNeeded, resourceId, staffNeeded, secondStaff);
+        if (resourceError != null) throw new InvalidOperationException(resourceError);
+
         // Resolve optional employee
         Employee? employee = null;
         if (dto.EmployeeId.HasValue)
@@ -158,6 +164,9 @@ public class ManualBookingService
 
         booking.HairLength = hairLength;
         if (bookingPrice != service.Price) booking.PriceOverride = bookingPrice;
+        booking.ResourceId = resourceId;
+        booking.SecondEmployeeId = secondStaff;
+        if (staffNeeded && booking.EmployeeId == null) booking.EmployeeId = primaryStaff;
         _context.Bookings.Add(booking);
 
         // Update customer stats. LastVisit means "the customer was actually here" — a manual
@@ -462,7 +471,7 @@ public class ManualBookingService
                 .AnyAsync(b =>
                     b.TenantId == tenantId &&
                     b.BookingDate == date &&
-                    b.EmployeeId == employeeId.Value &&
+                    (b.EmployeeId == employeeId.Value || b.SecondEmployeeId == employeeId.Value) &&
                     b.Status != BookingStatus.Cancelled &&
                     b.StartTime < endTime &&
                     b.EndTime > startTime);

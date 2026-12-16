@@ -23,6 +23,8 @@ public static class IndustryFeatures
     public const string WalkIn = "walk_in";
     public const string TattooRequests = "tattoo_requests";
     public const string InspirationPhotos = "inspiration_photos";
+    public const string Resources = "resources";
+    public const string PartnerBooking = "partner_booking";
 
     public sealed record Feature(
         string Key,
@@ -84,6 +86,14 @@ public static class IndustryFeatures
         new Feature(InspirationPhotos, "Inspirationsfoto bei der Buchung",
             "Nach der Online-Buchung können Kundinnen bis zu 3 Bilder ihres Wunschdesigns hochladen; das Studio sieht sie im Termin.",
             new[] { IndustryType.Nail }, "alle Tarife",
+            _ => true, HasSwitch: false),
+        new Feature(Resources, "Räume & Liegen einplanen",
+            "Leistungen brauchen zusätzlich einen freien Raum bzw. eine Liege; freie Zeiten berücksichtigen das, Räume werden automatisch zugeteilt.",
+            new[] { IndustryType.Massage, IndustryType.Beauty, IndustryType.Physio }, "alle Tarife",
+            _ => true, HasSwitch: false),
+        new Feature(PartnerBooking, "Partnermassage",
+            "Leistungen mit zwei Therapeut:innen gleichzeitig; die zweite Person wird automatisch zugeteilt und ist für den Termin belegt.",
+            new[] { IndustryType.Massage }, "alle Tarife",
             _ => true, HasSwitch: false),
     };
 

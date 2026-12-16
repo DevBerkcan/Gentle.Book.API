@@ -231,6 +231,11 @@ public class PrescriptionsController : ControllerBase
             var date = first.AddDays(i * dto.IntervalDays);
             if (date < today || (date == today && start <= now)) { plan.Add((date, start, end, false, "liegt in der Vergangenheit")); continue; }
             var free = await _availability.IsTimeSlotAvailableForEmployeeAsync(date, start, end, dto.EmployeeId, tenantId);
+            if (free)
+            {
+                var (roomNeeded, room) = await ResourceRules.FindFreeResourceAsync(_db, tenantId, service, date, start, end);
+                if (roomNeeded && room == null) { plan.Add((date, start, end, false, "kein Raum frei")); continue; }
+            }
             plan.Add((date, start, end, free, free ? null : "belegt oder außerhalb der Arbeitszeit"));
         }
         return (p, service, plan, null);
@@ -273,11 +278,12 @@ public class PrescriptionsController : ControllerBase
         var created = new List<object>();
         foreach (var x in free)
         {
+            var (_, room) = await ResourceRules.FindFreeResourceAsync(_db, tenantId, service!, x.Date, x.Start, x.End);
             var booking = new Booking
             {
                 TenantId = tenantId, CustomerId = customer.Id, ServiceId = service!.Id, EmployeeId = dto.EmployeeId,
                 LocationId = service.LocationId, BookingDate = x.Date, StartTime = x.Start, EndTime = x.End,
-                Status = BookingStatus.Confirmed, PrescriptionId = p!.Id,
+                Status = BookingStatus.Confirmed, PrescriptionId = p!.Id, ResourceId = room,
                 ContactFirstName = customer.FirstName, ContactLastName = customer.LastName,
                 AdminNotes = $"Serie: {p.Remedy}",
             };

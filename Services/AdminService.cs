@@ -266,7 +266,7 @@ public class AdminService
 
         // Apply employee filter if specified
         if (filter.EmployeeId.HasValue)
-            query = query.Where(b => b.EmployeeId == filter.EmployeeId.Value);
+            query = query.Where(b => b.EmployeeId == filter.EmployeeId.Value || b.SecondEmployeeId == filter.EmployeeId.Value);
 
         // Apply status filter
         if (!string.IsNullOrEmpty(filter.Status))

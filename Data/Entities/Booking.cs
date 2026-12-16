@@ -45,6 +45,10 @@ public class Booking
     public Guid? PrescriptionId { get; set; }
     /// <summary>Nails: stored file names of the customer's inspiration photos (private storage, see InspirationImageStorage).</summary>
     public List<string> InspirationImages { get; set; } = new();
+    /// <summary>Assigned room / bed (Service.ResourceIds). Plain reference.</summary>
+    public Guid? ResourceId { get; set; }
+    /// <summary>Partnermassage: the second therapist (busy for the whole appointment too). Plain reference.</summary>
+    public Guid? SecondEmployeeId { get; set; }
 
     /// <summary>
     /// The name as actually typed on THIS booking's form — snapshotted because CustomerId can

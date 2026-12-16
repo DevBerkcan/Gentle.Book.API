@@ -44,6 +44,11 @@ public class Service
     public int? MinimumAge { get; set; }
     /// <summary>Pflegehinweise: sent by email after the appointment was completed (AftercareMailService). Null = no mail.</summary>
     public string? AftercareText { get; set; }
+
+    /// <summary>Rooms / beds this service can take place in (any one must be free). Empty = no room planning.</summary>
+    public List<Guid> ResourceIds { get; set; } = new();
+    /// <summary>Massage: 2 = Partnermassage — two staff at the same time (Booking.SecondEmployeeId).</summary>
+    public int RequiredStaff { get; set; } = 1;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

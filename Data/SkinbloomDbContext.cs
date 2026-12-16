@@ -91,6 +91,7 @@ public class GentleBookDbContext : DbContext
     public DbSet<Prescription> Prescriptions { get; set; }
     public DbSet<WalkInEntry> WalkInEntries { get; set; }
     public DbSet<BookingRequest> BookingRequests { get; set; }
+    public DbSet<Resource> Resources { get; set; }
     public DbSet<NisvTreatmentRecord> NisvTreatmentRecords { get; set; }
 
     protected override void ConfigureConventions(ModelConfigurationBuilder configurationBuilder)
@@ -151,6 +152,7 @@ public class GentleBookDbContext : DbContext
         modelBuilder.Entity<Prescription>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<WalkInEntry>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<BookingRequest>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Resource>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvDevice>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvDeviceLogEntry>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
         modelBuilder.Entity<NisvConsultation>().HasQueryFilter(x => CurrentTenantId == null || x.TenantId == CurrentTenantId);
@@ -706,6 +708,18 @@ public class GentleBookDbContext : DbContext
             entity.HasOne(e => e.Device).WithMany(d => d.LogEntries).HasForeignKey(e => e.DeviceId).OnDelete(DeleteBehavior.Cascade);
             entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.NoAction);
         });
+
+        // ── Räume / Liegen ─────────────────────────────────────
+        modelBuilder.Entity<Resource>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.Property(e => e.Name).IsRequired().HasMaxLength(100);
+            entity.HasIndex(e => e.TenantId);
+            entity.HasOne<Tenant>().WithMany().HasForeignKey(e => e.TenantId).OnDelete(DeleteBehavior.Cascade);
+        });
+        modelBuilder.Entity<Service>().Property(e => e.RequiredStaff).HasDefaultValue(1);
+        modelBuilder.Entity<Booking>().HasIndex(e => new { e.TenantId, e.BookingDate, e.ResourceId });
+        modelBuilder.Entity<Booking>().HasIndex(e => new { e.TenantId, e.BookingDate, e.SecondEmployeeId });
 
         // ── Anfragen (Tattoo) ──────────────────────────────────
         modelBuilder.Entity<BookingRequest>(entity =>
