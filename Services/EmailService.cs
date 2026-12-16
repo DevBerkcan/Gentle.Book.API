@@ -1244,6 +1244,11 @@ Dein Abonnement verwalten: {subscriptionUrl}"
                     <td style='padding: 12px 15px; font-weight: bold; color: #64748b; border: 1px solid #e2e8f0; font-size: 14px;'>Status</td>
                     <td style='padding: 12px 15px; border: 1px solid #e2e8f0;'><span style='background-color: #d4edda; color: #155724; padding: 4px 12px; border-radius: 20px; font-size: 13px; font-weight: 600;'>Bestätigt</span></td>
                 </tr>
+                {(booking.HealthCheckConfirmedAt != null ? $@"
+                <tr>
+                    <td style='padding: 12px 15px; font-weight: bold; color: #64748b; border: 1px solid #e2e8f0; font-size: 14px;'>Gesundheitsfragen</td>
+                    <td style='padding: 12px 15px; color: #1e293b; border: 1px solid #e2e8f0; font-size: 14px;'>online alle mit „Nein“ beantwortet</td>
+                </tr>" : "")}
                 {(!string.IsNullOrEmpty(booking.CustomerNotes) ? $@"
                 <tr>
                     <td style='padding: 12px 15px; font-weight: bold; color: #64748b; border: 1px solid #e2e8f0; font-size: 14px;'>Notizen</td>

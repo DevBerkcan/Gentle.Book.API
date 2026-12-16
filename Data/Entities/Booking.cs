@@ -34,6 +34,10 @@ public class Booking
     /// (e.g. long hair). Revenue and price displays use PriceOverride ?? Service.Price.</summary>
     public decimal? PriceOverride { get; set; }
 
+    /// <summary>Beauty: when the customer confirmed online that none of the service's health questions
+    /// apply (all "Nein"). Individual answers are deliberately not stored.</summary>
+    public DateTime? HealthCheckConfirmedAt { get; set; }
+
     /// <summary>
     /// The name as actually typed on THIS booking's form — snapshotted because CustomerId can
     /// resolve to an existing Customer matched by email/phone whose stored name may differ (a

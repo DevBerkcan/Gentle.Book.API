@@ -35,6 +35,10 @@ public class Service
     /// FollowUpOfServiceIds (or itself). Null = no rule. See FollowUpRules.</summary>
     public int? FollowUpMaxDays { get; set; }
     public List<Guid> FollowUpOfServiceIds { get; set; } = new();
+
+    /// <summary>Beauty: health questions asked before online booking (HealthQuestionRules.Catalog keys) + one own question.</summary>
+    public List<string> HealthQuestionKeys { get; set; } = new();
+    public string? HealthQuestionCustom { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

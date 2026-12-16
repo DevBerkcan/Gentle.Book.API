@@ -506,6 +506,9 @@ namespace GentleBook.Api.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<DateTime?>("HealthCheckConfirmedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateTime?>("IntakeFormReminderSentAt")
                         .HasColumnType("datetime2");
 
@@ -2543,6 +2546,14 @@ namespace GentleBook.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
+
+                    b.Property<string>("HealthQuestionCustom")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("HealthQuestionKeys")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");

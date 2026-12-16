@@ -93,6 +93,17 @@ public class BookingService
                 throw new InvalidOperationException("Das monatliche Buchungskontingent dieses Studios ist ausgeschöpft. Bitte kontaktieren Sie das Studio direkt.");
         }
 
+        // 2c'. Beauty: health questions — every answer must be "Nein", otherwise the customer has to
+        // talk to the studio first. Only the confirmation time is kept (Booking.HealthCheckConfirmedAt).
+        DateTime? healthCheckConfirmedAt = null;
+        if (HealthQuestionRules.QuestionsFor(service).Count > 0 && await HealthQuestionRules.IsAvailableAsync(_context, tenantId))
+        {
+            var studioPhone = await _context.TenantSettings.Where(s => s.TenantId == tenantId).Select(s => s.Phone).FirstOrDefaultAsync();
+            var healthError = HealthQuestionRules.Validate(service, dto.HealthAnswers, studioPhone);
+            if (healthError != null) throw new InvalidOperationException(healthError);
+            healthCheckConfirmedAt = DateTime.UtcNow;
+        }
+
         // 2d. NiSV: a NiSV treatment may only be booked with staff holding a valid Fachkunde.
         var nisvError = await NisvRules.ValidateEmployeeForBookingAsync(_context, tenantId, service, dto.EmployeeId, bookingDate);
         if (nisvError != null)
@@ -212,6 +223,7 @@ public class BookingService
 
         booking.HairLength = hairLength;
         if (bookingPrice != service.Price) booking.PriceOverride = bookingPrice;
+        booking.HealthCheckConfirmedAt = healthCheckConfirmedAt;
         _context.Bookings.Add(booking);
 
         if (activeReservation != null)

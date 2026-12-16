@@ -659,6 +659,7 @@ public class GentleBookDbContext : DbContext
         modelBuilder.Entity<Service>().Property(e => e.PriceMedium).HasPrecision(10, 2);
         modelBuilder.Entity<Service>().Property(e => e.PriceLong).HasPrecision(10, 2);
         modelBuilder.Entity<Booking>().Property(e => e.HairLength).HasMaxLength(10);
+        modelBuilder.Entity<Service>().Property(e => e.HealthQuestionCustom).HasMaxLength(300);
         modelBuilder.Entity<Booking>().Property(e => e.PriceOverride).HasPrecision(10, 2);
 
         modelBuilder.Entity<NisvQualification>(entity =>

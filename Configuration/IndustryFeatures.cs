@@ -18,6 +18,7 @@ public static class IndustryFeatures
     public const string HairLengthPricing = "hair_length_pricing";
     public const string MinInterval = "min_interval";
     public const string FollowUpRule = "follow_up_rule";
+    public const string HealthQuestions = "health_questions";
 
     public sealed record Feature(
         string Key,
@@ -59,6 +60,10 @@ public static class IndustryFeatures
         new Feature(FollowUpRule, "Auffüll-Regel",
             "Leistungen wie „Auffüllen“ nur innerhalb von z. B. 4 Wochen nach der letzten Modellage buchbar – danach muss „Neumodellage“ gebucht werden.",
             new[] { IndustryType.Nail }, "alle Tarife",
+            _ => true, HasSwitch: false),
+        new Feature(HealthQuestions, "Gesundheitsfragen vor der Buchung",
+            "Pro Leistung Ja/Nein-Fragen (z. B. Schwangerschaft, Sonnenbrand, Medikamente); bei einem „Ja“ ist vorher eine Rücksprache mit dem Studio nötig statt der Online-Buchung.",
+            new[] { IndustryType.Beauty }, "alle Tarife",
             _ => true, HasSwitch: false),
     };
 
