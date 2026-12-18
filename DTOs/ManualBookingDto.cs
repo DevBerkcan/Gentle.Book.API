@@ -17,7 +17,8 @@ public record CreateManualBookingDto(
     Guid? TreatmentPackageId = null,
     // Friseur: hair length for services with length pricing ("Short" | "Medium" | "Long").
     string? HairLength = null,
-    // Beauty: book although the service's minimum interval isn't met (admins only — see AdminController).
+    // Book although an overridable booking rule isn't met — minimum interval (Beauty), follow-up rule
+    // (Nails) … — admins only, see AdminController.
     bool OverrideMinInterval = false
 );
 

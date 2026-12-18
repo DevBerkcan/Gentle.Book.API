@@ -93,6 +93,21 @@ public class BookingService
                 throw new InvalidOperationException("Das monatliche Buchungskontingent dieses Studios ist ausgeschöpft. Bitte kontaktieren Sie das Studio direkt.");
         }
 
+        // 2c'. Beauty: health questions — every answer must be "Nein", otherwise the customer has to
+        // talk to the studio first. Only the confirmation time is kept (Booking.HealthCheckConfirmedAt).
+        DateTime? healthCheckConfirmedAt = null;
+        if (HealthQuestionRules.QuestionsFor(service).Count > 0 && await HealthQuestionRules.IsAvailableAsync(_context, tenantId))
+        {
+            var studioPhone = await _context.TenantSettings.Where(s => s.TenantId == tenantId).Select(s => s.Phone).FirstOrDefaultAsync();
+            var healthError = HealthQuestionRules.Validate(service, dto.HealthAnswers, studioPhone);
+            if (healthError != null) throw new InvalidOperationException(healthError);
+            healthCheckConfirmedAt = DateTime.UtcNow;
+        }
+
+        // 2c''. Minimum age (e.g. tattoos 18+): the customer has to confirm it.
+        if (service.MinimumAge is > 0 && !dto.AgeConfirmed)
+            throw new InvalidOperationException($"Für „{service.Name}“ musst du mindestens {service.MinimumAge} Jahre alt sein. Bitte bestätige das bei der Buchung.");
+
         // 2d. NiSV: a NiSV treatment may only be booked with staff holding a valid Fachkunde.
         var nisvError = await NisvRules.ValidateEmployeeForBookingAsync(_context, tenantId, service, dto.EmployeeId, bookingDate);
         if (nisvError != null)
@@ -111,7 +126,8 @@ public class BookingService
             w.Status == WaitlistStatus.Notified &&
             w.ReservationExpiresAt > DateTime.UtcNow &&
             w.ReservedStartTime == startTime &&
-            w.ReservedEndTime == endTime &&
+            // Not the end time: with hair-length pricing the booked duration can differ from the
+            // reserved one (e.g. long hair), it is still the same reserved appointment.
             w.ReservedEmployeeId == dto.EmployeeId);
 
         if (activeReservation != null &&
@@ -126,6 +142,12 @@ public class BookingService
 
         if (!isSlotAvailable)
             throw new InvalidOperationException("Dieser Zeitslot ist bereits gebucht");
+
+        // Rooms / beds and Partnermassage (ResourceRules) — assigned below.
+        var (roomNeeded, resourceId) = await ResourceRules.FindFreeResourceAsync(_context, tenantId, service, bookingDate, startTime, endTime);
+        var (staffNeeded, primaryStaff, secondStaff) = await ResourceRules.FindStaffAsync(_context, tenantId, service, bookingDate, startTime, endTime, dto.EmployeeId);
+        var resourceError = ResourceRules.MissingMessage(roomNeeded, resourceId, staffNeeded, secondStaff);
+        if (resourceError != null) throw new InvalidOperationException(resourceError);
 
         var bookingDateTime = bookingDate.ToDateTime(startTime);
 
@@ -171,6 +193,9 @@ public class BookingService
         // A brand-new customer has no history (her Id isn't in the database yet), so this is a no-op for her.
         var intervalError = await MinIntervalRules.ValidateAsync(_context, tenantId, service, customer.Id, bookingDate);
         if (intervalError != null) throw new InvalidOperationException(intervalError);
+        // Nails: "Auffüllen" only within the follow-up window after the last Modellage.
+        var followUpError = await FollowUpRules.ValidateAsync(_context, tenantId, service, customer.Id, bookingDate);
+        if (followUpError != null) throw new InvalidOperationException(followUpError);
 
         // 7. Resolve employee (optional) — must belong to the same tenant as the service
         Employee? employee = null;
@@ -208,6 +233,11 @@ public class BookingService
 
         booking.HairLength = hairLength;
         if (bookingPrice != service.Price) booking.PriceOverride = bookingPrice;
+        booking.HealthCheckConfirmedAt = healthCheckConfirmedAt;
+        booking.ResourceId = resourceId;
+        booking.SecondEmployeeId = secondStaff;
+        if (staffNeeded && booking.EmployeeId == null) booking.EmployeeId = primaryStaff;
+        if (service.MinimumAge is > 0) booking.AgeConfirmedAt = DateTime.UtcNow;
         _context.Bookings.Add(booking);
 
         if (activeReservation != null)
@@ -378,7 +408,7 @@ public class BookingService
             .AsQueryable();
 
         if (employeeId.HasValue)
-            query = query.Where(b => b.EmployeeId == employeeId.Value);
+            query = query.Where(b => b.EmployeeId == employeeId.Value || b.SecondEmployeeId == employeeId.Value);
 
         if (fromDate.HasValue)
             query = query.Where(b => b.BookingDate >= fromDate.Value);
@@ -530,7 +560,7 @@ public class BookingService
                 .AnyAsync(b =>
                     b.TenantId == tenantId &&
                     b.BookingDate == date &&
-                    b.EmployeeId == employeeId.Value &&
+                    (b.EmployeeId == employeeId.Value || b.SecondEmployeeId == employeeId.Value) &&
                     b.Status != BookingStatus.Cancelled &&
                     b.StartTime < endTime &&
                     b.EndTime.AddMinutes(b.Service.BufferTimeMinutes) > startTime);

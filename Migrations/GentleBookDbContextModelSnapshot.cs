@@ -467,6 +467,12 @@ namespace GentleBook.Api.Migrations
                     b.Property<string>("AdminNotes")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<DateTime?>("AftercareSentAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("AgeConfirmedAt")
+                        .HasColumnType("datetime2");
+
                     b.Property<DateOnly>("BookingDate")
                         .HasColumnType("date");
 
@@ -506,10 +512,20 @@ namespace GentleBook.Api.Migrations
                         .HasMaxLength(10)
                         .HasColumnType("nvarchar(10)");
 
+                    b.Property<DateTime?>("HealthCheckConfirmedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("InspirationImages")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<DateTime?>("IntakeFormReminderSentAt")
                         .HasColumnType("datetime2");
 
                     b.Property<Guid?>("LocationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("PrescriptionId")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<decimal?>("PriceOverride")
@@ -522,8 +538,14 @@ namespace GentleBook.Api.Migrations
                     b.Property<DateTime?>("ReminderSentAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("ResourceId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<DateTime?>("ReviewRequestSentAt")
                         .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("SecondEmployeeId")
+                        .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("ServiceId")
                         .HasColumnType("uniqueidentifier");
@@ -560,6 +582,8 @@ namespace GentleBook.Api.Migrations
 
                     b.HasIndex("LocationId");
 
+                    b.HasIndex("PrescriptionId");
+
                     b.HasIndex("ServiceId");
 
                     b.HasIndex("TreatmentPackageId");
@@ -570,7 +594,94 @@ namespace GentleBook.Api.Migrations
 
                     b.HasIndex("TenantId", "Status");
 
+                    b.HasIndex("TenantId", "BookingDate", "ResourceId");
+
+                    b.HasIndex("TenantId", "BookingDate", "SecondEmployeeId");
+
                     b.ToTable("Bookings");
+                });
+
+            modelBuilder.Entity("GentleBook.Api.Data.Entities.BookingRequest", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("AgeConfirmedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("AnsweredAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Description")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<string>("ImageFiles")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<string>("Placement")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<Guid?>("PreferredEmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("PriceFrom")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<decimal?>("PriceTo")
+                        .HasPrecision(10, 2)
+                        .HasColumnType("decimal(10,2)");
+
+                    b.Property<string>("Reply")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
+                    b.Property<string>("Size")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Style")
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "Status", "CreatedAt");
+
+                    b.ToTable("BookingRequests");
                 });
 
             modelBuilder.Entity("GentleBook.Api.Data.Entities.BrandAssetCandidate", b =>
@@ -1036,6 +1147,10 @@ namespace GentleBook.Api.Migrations
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("InsuranceType")
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
 
                     b.Property<bool>("IsEmailVerified")
                         .HasColumnType("bit");
@@ -2402,6 +2517,70 @@ namespace GentleBook.Api.Migrations
                     b.ToTable("PlatformUsers");
                 });
 
+            modelBuilder.Entity("GentleBook.Api.Data.Entities.Prescription", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("ClosedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("CustomerId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Frequency")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<DateOnly>("IssuedOn")
+                        .HasColumnType("date");
+
+                    b.Property<string>("Notes")
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<string>("PayerType")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Physician")
+                        .HasMaxLength(200)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<string>("Remedy")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateOnly?>("StartBy")
+                        .HasColumnType("date");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("Units")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CustomerId");
+
+                    b.HasIndex("TenantId", "CustomerId");
+
+                    b.ToTable("Prescriptions");
+                });
+
             modelBuilder.Entity("GentleBook.Api.Data.Entities.Referral", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2456,6 +2635,36 @@ namespace GentleBook.Api.Migrations
                     b.ToTable("Referrals");
                 });
 
+            modelBuilder.Entity("GentleBook.Api.Data.Entities.Resource", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("DisplayOrder")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("IsActive")
+                        .HasColumnType("bit");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId");
+
+                    b.ToTable("Resources");
+                });
+
             modelBuilder.Entity("GentleBook.Api.Data.Entities.Review", b =>
                 {
                     b.Property<Guid>("Id")
@@ -2501,6 +2710,10 @@ namespace GentleBook.Api.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<string>("AftercareText")
+                        .HasMaxLength(4000)
+                        .HasColumnType("nvarchar(4000)");
+
                     b.Property<int>("BufferTimeMinutes")
                         .HasColumnType("int");
 
@@ -2532,10 +2745,25 @@ namespace GentleBook.Api.Migrations
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
+                    b.Property<int?>("FollowUpMaxDays")
+                        .HasColumnType("int");
+
+                    b.Property<string>("FollowUpOfServiceIds")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<bool>("HairLengthPricing")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
+
+                    b.Property<string>("HealthQuestionCustom")
+                        .HasMaxLength(300)
+                        .HasColumnType("nvarchar(300)");
+
+                    b.Property<string>("HealthQuestionKeys")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("bit");
@@ -2544,6 +2772,9 @@ namespace GentleBook.Api.Migrations
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<int?>("MinIntervalDays")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("MinimumAge")
                         .HasColumnType("int");
 
                     b.Property<string>("Name")
@@ -2569,6 +2800,15 @@ namespace GentleBook.Api.Migrations
 
                     b.Property<int?>("RecallIntervalWeeks")
                         .HasColumnType("int");
+
+                    b.Property<int>("RequiredStaff")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(1);
+
+                    b.Property<string>("ResourceIds")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uniqueidentifier");
@@ -3480,6 +3720,11 @@ namespace GentleBook.Api.Migrations
                     b.Property<string>("ReferralRewardText")
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<bool>("RequestsEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
                     b.Property<string>("SecondaryColor")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -3503,6 +3748,11 @@ namespace GentleBook.Api.Migrations
 
                     b.Property<string>("VatId")
                         .HasColumnType("nvarchar(max)");
+
+                    b.Property<bool>("WalkInEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
 
                     b.Property<string>("Website")
                         .HasColumnType("nvarchar(max)");
@@ -3823,6 +4073,68 @@ namespace GentleBook.Api.Migrations
                     b.ToTable("WaitlistEntries");
                 });
 
+            modelBuilder.Entity("GentleBook.Api.Data.Entities.WalkInEntry", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("CalledAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Email")
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<Guid?>("EmployeeId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("FinishedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("Phone")
+                        .HasMaxLength(50)
+                        .HasColumnType("nvarchar(50)");
+
+                    b.Property<Guid?>("ServiceId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Source")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Token")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("nvarchar(64)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Token")
+                        .IsUnique();
+
+                    b.HasIndex("TenantId", "CreatedAt");
+
+                    b.ToTable("WalkInEntries");
+                });
+
             modelBuilder.Entity("GentleBook.Api.Data.Entities.AiKnowledgeChunk", b =>
                 {
                     b.HasOne("GentleBook.Api.Data.Entities.AiKnowledgeDocument", "Document")
@@ -3929,6 +4241,15 @@ namespace GentleBook.Api.Migrations
                     b.Navigation("Tenant");
 
                     b.Navigation("TreatmentPackage");
+                });
+
+            modelBuilder.Entity("GentleBook.Api.Data.Entities.BookingRequest", b =>
+                {
+                    b.HasOne("GentleBook.Api.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GentleBook.Api.Data.Entities.BusinessHours", b =>
@@ -4362,6 +4683,23 @@ namespace GentleBook.Api.Migrations
                     b.Navigation("Tenant");
                 });
 
+            modelBuilder.Entity("GentleBook.Api.Data.Entities.Prescription", b =>
+                {
+                    b.HasOne("GentleBook.Api.Data.Entities.Customer", "Customer")
+                        .WithMany()
+                        .HasForeignKey("CustomerId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.HasOne("GentleBook.Api.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired();
+
+                    b.Navigation("Customer");
+                });
+
             modelBuilder.Entity("GentleBook.Api.Data.Entities.Referral", b =>
                 {
                     b.HasOne("GentleBook.Api.Data.Entities.Customer", "ReferredCustomer")
@@ -4387,6 +4725,15 @@ namespace GentleBook.Api.Migrations
                     b.Navigation("ReferrerCustomer");
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("GentleBook.Api.Data.Entities.Resource", b =>
+                {
+                    b.HasOne("GentleBook.Api.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GentleBook.Api.Data.Entities.Review", b =>
@@ -4650,6 +4997,15 @@ namespace GentleBook.Api.Migrations
                     b.Navigation("Service");
 
                     b.Navigation("Tenant");
+                });
+
+            modelBuilder.Entity("GentleBook.Api.Data.Entities.WalkInEntry", b =>
+                {
+                    b.HasOne("GentleBook.Api.Data.Entities.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
                 });
 
             modelBuilder.Entity("GentleBook.Api.Data.Entities.AiConversation", b =>

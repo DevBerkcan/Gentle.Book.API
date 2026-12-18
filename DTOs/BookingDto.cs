@@ -19,7 +19,11 @@ public record CreateBookingDto(
     // false never revokes an existing consent.
     bool MarketingConsent = false,
     // Friseur: chosen hair length ("Short" | "Medium" | "Long") for services with length pricing.
-    string? HairLength = null
+    string? HairLength = null,
+    // Beauty: answers to the service's health questions (key → true = "Ja"). Only checked, never stored.
+    Dictionary<string, bool>? HealthAnswers = null,
+    // Customer confirms the service's minimum age (Service.MinimumAge), e.g. 18 for tattoos.
+    bool AgeConfirmed = false
     // No LocationId here on purpose: Booking.LocationId is derived from the booked Service's
     // LocationId (BookingService.CreateBookingAsync) — the location is already implied by
     // which service was picked, and trusting a client-supplied location would let it diverge

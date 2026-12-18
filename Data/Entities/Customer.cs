@@ -50,6 +50,9 @@ public class Customer
     /// <summary>Last "Zeit für Ihren nächsten Termin" email — prevents reminding twice for the same visit.</summary>
     public DateTime? LastRecallSentAt { get; set; }
 
+    /// <summary>Physio: "Gesetzlich" | "Privat" | "Selbstzahler" (display/filter only).</summary>
+    public string? InsuranceType { get; set; }
+
     // Navigation
     public Tenant Tenant { get; set; } = null!;
     public ICollection<Booking> Bookings { get; set; } = new List<Booking>();

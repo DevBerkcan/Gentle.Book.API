@@ -77,6 +77,24 @@ namespace GentleBook.Api.Options
                 s => s.DeleteExpiredProtocolsAsync(),
                 "30 2 * * *");
 
+            // Daily 03:30 UTC — Nails: inspiration photos 30 days after the appointment.
+            _recurringJobManager.AddOrUpdate<InspirationImageCleanupService>(
+                "inspiration-image-cleanup",
+                s => s.RunAsync(),
+                "30 3 * * *");
+
+            // Daily 03:15 UTC — Tattoo-Anfragen: delete old requests and their reference images.
+            _recurringJobManager.AddOrUpdate<BookingRequestCleanupService>(
+                "booking-request-cleanup",
+                s => s.RunAsync(),
+                "15 3 * * *");
+
+            // Hourly — Pflegehinweise per email after completed appointments (Service.AftercareText).
+            _recurringJobManager.AddOrUpdate<AftercareMailService>(
+                "aftercare-mails",
+                s => s.SendPendingAsync(),
+                "15 * * * *");
+
             // Daily 08:00 UTC (09:00/10:00 in Germany) — "Kunden erinnern": automatic reminders for
             // studios that switched it on (TenantSettings.RecallAutoSend), consent only.
             _recurringJobManager.AddOrUpdate<RecallAutoSendService>(

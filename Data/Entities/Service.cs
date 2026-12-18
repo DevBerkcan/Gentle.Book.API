@@ -30,6 +30,25 @@ public class Service
 
     /// <summary>Beauty: minimum days between two bookings of this service for the same customer (MinIntervalRules); null = no rule.</summary>
     public int? MinIntervalDays { get; set; }
+
+    /// <summary>Nails: "Auffüllen"-type service — only bookable within this many days after one of
+    /// FollowUpOfServiceIds (or itself). Null = no rule. See FollowUpRules.</summary>
+    public int? FollowUpMaxDays { get; set; }
+    public List<Guid> FollowUpOfServiceIds { get; set; } = new();
+
+    /// <summary>Beauty: health questions asked before online booking (HealthQuestionRules.Catalog keys) + one own question.</summary>
+    public List<string> HealthQuestionKeys { get; set; } = new();
+    public string? HealthQuestionCustom { get; set; }
+
+    /// <summary>Minimum age for online booking (e.g. 18 for tattoos); the customer has to confirm it. Null = none.</summary>
+    public int? MinimumAge { get; set; }
+    /// <summary>Pflegehinweise: sent by email after the appointment was completed (AftercareMailService). Null = no mail.</summary>
+    public string? AftercareText { get; set; }
+
+    /// <summary>Rooms / beds this service can take place in (any one must be free). Empty = no room planning.</summary>
+    public List<Guid> ResourceIds { get; set; } = new();
+    /// <summary>Massage: 2 = Partnermassage — two staff at the same time (Booking.SecondEmployeeId).</summary>
+    public int RequiredStaff { get; set; } = 1;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

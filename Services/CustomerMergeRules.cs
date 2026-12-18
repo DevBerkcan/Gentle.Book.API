@@ -145,6 +145,9 @@ public static partial class CustomerMergeRules
         // Farbkartei (Friseur): formulas belong to the person.
         var colorRecords = await db.ColorRecords.Where(r => r.CustomerId == sourceId && r.TenantId == tenantId).ToListAsync();
         foreach (var r in colorRecords) r.CustomerId = targetId;
+        var prescriptions = await db.Prescriptions.Where(r => r.CustomerId == sourceId && r.TenantId == tenantId).ToListAsync();
+        foreach (var r in prescriptions) r.CustomerId = targetId;
+        target.InsuranceType ??= source.InsuranceType;
 
         // Referrals: ReferredCustomerId is unique, and a merge must never turn into a self-referral.
         // Rows that cannot move stay on the (anonymized) duplicate as history.

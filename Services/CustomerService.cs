@@ -324,6 +324,14 @@ public class CustomerService
         if (customer == null)
             throw new ArgumentException("Kunde nicht gefunden");
 
+        // Tattoo-Anfragen of this person (matched by email) — the images are removed by the daily cleanup.
+        if (!string.IsNullOrWhiteSpace(customer.Email))
+        {
+            var email = customer.Email.Trim();
+            _context.BookingRequests.RemoveRange(await _context.BookingRequests
+                .Where(r => r.TenantId == customer.TenantId && r.Email == email).ToListAsync());
+        }
+
         customer.FirstName = "Gelöschter";
         customer.LastName = "Kunde";
         customer.Email = null;
@@ -344,6 +352,7 @@ public class CustomerService
         {
             booking.CustomerNotes = null;
             booking.AdminNotes = null;
+            booking.InspirationImages = new(); // folders are removed by the daily image cleanup
         }
 
         // Farbkartei: colour formulas are personal notes without a retention duty — erased too.
@@ -411,6 +420,10 @@ public class CustomerService
                     customer.LastRecallSentAt,
                 },
             },
+            Prescriptions = await _context.Prescriptions.AsNoTracking()
+                .Where(r => r.CustomerId == customer.Id)
+                .Select(r => new { r.IssuedOn, r.StartBy, r.Physician, r.Remedy, r.Units, r.Frequency, r.PayerType, r.Notes, r.ClosedAt })
+                .ToListAsync(),
             ColorRecords = await _context.ColorRecords.AsNoTracking()
                 .Where(r => r.CustomerId == customer.Id)
                 .OrderByDescending(r => r.AppliedOn)

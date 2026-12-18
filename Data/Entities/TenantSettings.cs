@@ -149,6 +149,12 @@ public class TenantSettings
     public bool AiRecordSummaryEnabled { get; set; }
     public DateTime? AiRecordSummaryEnabledAt { get; set; }
 
+    /// <summary>Barbershop: Walk-in-Warteschlange switched on (WalkInController).</summary>
+    public bool WalkInEnabled { get; set; }
+
+    /// <summary>Tattoo: customers can send a request (motif, images) instead of booking directly.</summary>
+    public bool RequestsEnabled { get; set; }
+
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedAt { get; set; } = DateTime.UtcNow;
 

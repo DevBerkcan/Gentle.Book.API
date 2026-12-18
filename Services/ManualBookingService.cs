@@ -90,7 +90,6 @@ public class ManualBookingService
             w.PreferredDate == bookingDate &&
             w.ReservedEmployeeId == dto.EmployeeId &&
             w.ReservedStartTime == startTime &&
-            w.ReservedEndTime == endTime &&
             w.Status == WaitlistStatus.Notified &&
             w.ReservationExpiresAt > DateTime.UtcNow);
         if (isReservedForWaitlist)
@@ -100,6 +99,12 @@ public class ManualBookingService
         var isAvailable = await IsSlotAvailableAsync(tenantId, bookingDate, startTime, endTime, dto.EmployeeId);
         if (!isAvailable)
             throw new InvalidOperationException("Dieser Zeitslot ist nicht verfügbar");
+
+        // Rooms / beds and Partnermassage (ResourceRules) — hard constraints, also for admins.
+        var (roomNeeded, resourceId) = await ResourceRules.FindFreeResourceAsync(_context, tenantId, service, bookingDate, startTime, endTime);
+        var (staffNeeded, primaryStaff, secondStaff) = await ResourceRules.FindStaffAsync(_context, tenantId, service, bookingDate, startTime, endTime, dto.EmployeeId);
+        var resourceError = ResourceRules.MissingMessage(roomNeeded, resourceId, staffNeeded, secondStaff);
+        if (resourceError != null) throw new InvalidOperationException(resourceError);
 
         // Resolve optional employee
         Employee? employee = null;
@@ -135,6 +140,8 @@ public class ManualBookingService
         {
             var intervalError = await MinIntervalRules.ValidateAsync(_context, tenantId, service, customer.Id, bookingDate);
             if (intervalError != null) throw new MinIntervalViolationException(intervalError);
+            var followUpError = await FollowUpRules.ValidateAsync(_context, tenantId, service, customer.Id, bookingDate);
+            if (followUpError != null) throw new FollowUpViolationException(followUpError);
         }
 
         // Create booking
@@ -157,6 +164,9 @@ public class ManualBookingService
 
         booking.HairLength = hairLength;
         if (bookingPrice != service.Price) booking.PriceOverride = bookingPrice;
+        booking.ResourceId = resourceId;
+        booking.SecondEmployeeId = secondStaff;
+        if (staffNeeded && booking.EmployeeId == null) booking.EmployeeId = primaryStaff;
         _context.Bookings.Add(booking);
 
         // Update customer stats. LastVisit means "the customer was actually here" — a manual
@@ -461,7 +471,7 @@ public class ManualBookingService
                 .AnyAsync(b =>
                     b.TenantId == tenantId &&
                     b.BookingDate == date &&
-                    b.EmployeeId == employeeId.Value &&
+                    (b.EmployeeId == employeeId.Value || b.SecondEmployeeId == employeeId.Value) &&
                     b.Status != BookingStatus.Cancelled &&
                     b.StartTime < endTime &&
                     b.EndTime > startTime);

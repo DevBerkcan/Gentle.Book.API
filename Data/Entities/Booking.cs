@@ -34,6 +34,22 @@ public class Booking
     /// (e.g. long hair). Revenue and price displays use PriceOverride ?? Service.Price.</summary>
     public decimal? PriceOverride { get; set; }
 
+    /// <summary>Beauty: when the customer confirmed online that none of the service's health questions
+    /// apply (all "Nein"). Individual answers are deliberately not stored.</summary>
+    public DateTime? HealthCheckConfirmedAt { get; set; }
+    /// <summary>When the customer confirmed the service's minimum age online.</summary>
+    public DateTime? AgeConfirmedAt { get; set; }
+    /// <summary>When the aftercare email (Service.AftercareText) was sent — prevents sending twice.</summary>
+    public DateTime? AftercareSentAt { get; set; }
+    /// <summary>Physio: the Verordnung this appointment counts against (plain reference).</summary>
+    public Guid? PrescriptionId { get; set; }
+    /// <summary>Nails: stored file names of the customer's inspiration photos (private storage, see InspirationImageStorage).</summary>
+    public List<string> InspirationImages { get; set; } = new();
+    /// <summary>Assigned room / bed (Service.ResourceIds). Plain reference.</summary>
+    public Guid? ResourceId { get; set; }
+    /// <summary>Partnermassage: the second therapist (busy for the whole appointment too). Plain reference.</summary>
+    public Guid? SecondEmployeeId { get; set; }
+
     /// <summary>
     /// The name as actually typed on THIS booking's form — snapshotted because CustomerId can
     /// resolve to an existing Customer matched by email/phone whose stored name may differ (a
