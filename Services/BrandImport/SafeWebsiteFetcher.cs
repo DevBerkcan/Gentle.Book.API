@@ -71,7 +71,7 @@ public sealed class SafeWebsiteFetcher : ISafeWebsiteFetcher
             };
 
             using var client = new HttpClient(handler) { Timeout = timeout };
-            client.DefaultRequestHeaders.UserAgent.ParseAdd("GentleBookBrandBot/1.0 (+https://gentlebook.app/brand-import)");
+            client.DefaultRequestHeaders.UserAgent.ParseAdd("GentleBookBrandBot/1.0 (+https://gentlebook.de)");
             client.DefaultRequestHeaders.Accept.ParseAdd("text/html,text/css,*/*;q=0.1");
 
             using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);

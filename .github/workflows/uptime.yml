@@ -1,6 +1,7 @@
 name: Uptime-Check
 
-# Every 15 minutes: API /health and the booking frontend must answer. A failed scheduled run makes
+# Every 15 minutes: API /health, the booking app (app.gentlebook.de) and the marketing site
+# (gentlebook.de, incl. its redirect of old app links) must answer. A failed scheduled run makes
 # GitHub e-mail the repo owner — that is the alert. Three tries with pauses, so a single slow
 # MonsterASP cold start does not page anyone.
 on:
@@ -27,16 +28,33 @@ jobs:
           echo "::error::API /health antwortet nicht mit 200"
           exit 1
 
-      - name: Frontend
+      - name: Buchungs-App
         run: |
           for i in 1 2 3; do
-            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 https://www.gentlebook.de/ || true)
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 60 https://app.gentlebook.de/ || true)
             echo "Versuch $i: $code"
             [ "$code" = "200" ] && exit 0
             sleep 45
           done
-          echo "::error::www.gentlebook.de antwortet nicht mit 200"
+          echo "::error::app.gentlebook.de antwortet nicht mit 200"
           exit 1
+
+      - name: Website & Weiterleitung alter App-Links
+        run: |
+          for i in 1 2 3; do
+            code=$(curl -sL -o /dev/null -w '%{http_code}' --max-time 60 https://gentlebook.de/ || true)
+            echo "Versuch $i: $code"
+            [ "$code" = "200" ] && break
+            [ "$i" = "3" ] && { echo "::error::gentlebook.de antwortet nicht mit 200"; exit 1; }
+            sleep 45
+          done
+          # Old booking links (Instagram bios, QR codes, e-mails) must land on the app.
+          target=$(curl -s -o /dev/null -w '%{redirect_url}' --max-time 60 https://gentlebook.de/booking/uptime-check || true)
+          echo "Weiterleitung: $target"
+          case "$target" in
+            https://app.gentlebook.de/booking/uptime-check) ;;
+            *) echo "::error::gentlebook.de/booking/... leitet nicht auf app.gentlebook.de weiter"; exit 1 ;;
+          esac
 
       - name: Wartungsseite hängt nicht
         run: |

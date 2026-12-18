@@ -85,7 +85,7 @@ Erstelle lokal diese Datei (NIEMALS committen — steht in .gitignore):
     "SenderEmail": "noreply@deinedomain.de",
     "SenderName": "GentleBook",
     "BaseUrl": "https://DEINE_API_URL",
-    "FrontendUrl": "https://DEINE_FRONTEND_URL.vercel.app"
+    "FrontendUrl": "https://app.gentlebook.de"
   },
   "InvoiceEmail": {
     "SmtpServer": "smtp.ionos.de",
@@ -99,7 +99,7 @@ Erstelle lokal diese Datei (NIEMALS committen — steht in .gitignore):
     "ApiKey": "live_ODER_test_DEIN_MOLLIE_API_KEY",
     "BaseUrl": "https://api.mollie.com/v2/",
     "WebhookUrl": "https://DEINE_API_URL/api/webhooks/mollie",
-    "RedirectUrlBase": "https://DEINE_FRONTEND_URL.vercel.app"
+    "RedirectUrlBase": "https://app.gentlebook.de"
   },
   "Crm": {
     "BaseUrl": "",
@@ -110,12 +110,17 @@ Erstelle lokal diese Datei (NIEMALS committen — steht in .gitignore):
   },
   "Cors": {
     "AllowedOrigins": [
-      "https://DEINE_FRONTEND_URL.vercel.app",
-      "https://deinedomain.de"
+      "https://app.gentlebook.de",
+      "https://www.gentlebook.de"
     ]
   }
 }
 ```
+
+**Domains (Stand nach dem Domain-Tausch):**
+- Buchungs-App (gentle.book.ui): `https://app.gentlebook.de` → `Email.FrontendUrl`, `Mollie.RedirectUrlBase`, CORS.
+- Marketing-Website (gentlebook-website): `https://gentlebook.de` – leitet alte App-Pfade (`/booking`, `/pass`, `/my-bookings`, `/admin`, …) dauerhaft auf die App um.
+- `https://www.gentlebook.de` bleibt während der Übergangszeit in `Cors.AllowedOrigins`, bis keine App-Sitzungen mehr über die alte Domain laufen; danach entfernen.
 
 **Hinweis zu den einzelnen Abschnitten:**
 - `Email.FrontendUrl` wird für alle kundenseitigen Links in E-Mails verwendet (Buchungsbestätigung, Stornierung, Rechnungen, "Zurück zur Website" etc.) — **muss** gesetzt sein, sonst fallen Links auf `Email.BaseUrl` (die API-Domain) zurück.
