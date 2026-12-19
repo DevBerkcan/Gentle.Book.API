@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 // Data/Entities/Employee.cs
 namespace GentleBook.Api.Data.Entities;
 
@@ -11,6 +12,8 @@ public class Employee
     public bool IsActive { get; set; } = true;
     public string? Location { get; set; }
     public string? Username { get; set; }
+    // Never serialized: entities are returned as-is by some admin endpoints.
+    [JsonIgnore]
     public string? PasswordHash { get; set; }
     public string? PhotoUrl { get; set; }
     public string? Tagline { get; set; }

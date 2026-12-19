@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 // Data/Entities/PlatformUser.cs
 // Platform-level users: SuperAdmin and TenantAdmin.
 // Separate from Employee — employees still use the Employee entity for scheduling.
@@ -11,6 +12,8 @@ public class PlatformUser
     public Guid? TenantId { get; set; }
 
     public string Email { get; set; } = string.Empty;
+    // Never serialized: entities are returned as-is by some admin endpoints (e.g. SuperAdmin tenant detail).
+    [JsonIgnore]
     public string PasswordHash { get; set; } = string.Empty;
     public string FirstName { get; set; } = string.Empty;
     public string LastName { get; set; } = string.Empty;
